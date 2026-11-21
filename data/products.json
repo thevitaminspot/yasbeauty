@@ -242,12 +242,12 @@
     "stock": 24,
     "tagline": "Post-brow redness relief",
     "description": "30ml Calming Gel Red-Bye-Bye for eyebrows after treatment. Soothes and cools irritated skin with Centella Asiatica extract and Mentha Piperita oil — built for post-lamination, tint, and PMU redness.",
-    "image": "/products/aftercare/calming-gel-hand-v3.jpg",
+    "image": "/products/aftercare/calming-gel-alt-v3.jpg",
     "images": [
-      "/products/aftercare/calming-gel-hand-v3.jpg",
-      "/products/aftercare/calming-gel-pack-v3.jpg",
-      "/products/aftercare/calming-gel-hero-v3.jpg",
       "/products/aftercare/calming-gel-alt-v3.jpg",
+      "/products/aftercare/calming-gel-hand-v3.jpg",
+      "/products/aftercare/calming-gel-hero-v3.jpg",
+      "/products/aftercare/calming-gel-pack-v3.jpg",
       "/products/aftercare/calming-gel-results-v3.jpg"
     ],
     "featured": true,

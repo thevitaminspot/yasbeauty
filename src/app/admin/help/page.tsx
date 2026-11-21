@@ -102,6 +102,17 @@ const sections = [
       "Admin alerts go to both yasbeautyallure6@gmail.com and thevitaminspotltd@gmail.com. Check spam if something is missing.",
     ],
   },
+  {
+    id: "system",
+    title: "System health",
+    href: "/admin/system",
+    linkLabel: "Open System",
+    steps: [
+      "Settings → System runs front and back smoke tests (Neon, Clerk, Paystack, Resend, Cloudinary).",
+      "Use Seed starter catalogue if products or services are missing after a fresh deploy.",
+      "Fix any Fail rows before taking the shop live — details point to the missing env var.",
+    ],
+  },
 ] as const;
 
 export default function AdminHelpPage() {

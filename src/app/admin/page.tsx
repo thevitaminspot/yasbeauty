@@ -73,6 +73,7 @@ export default async function AdminTodayPage() {
 
       <AdminQuickActions>
         <AdminQuickAction href="/admin/help">Help & guide</AdminQuickAction>
+        <AdminQuickAction href="/admin/system">System tests</AdminQuickAction>
         <AdminQuickAction href="/admin/orders">Review orders</AdminQuickAction>
         <AdminQuickAction href="/admin/customers">Customers</AdminQuickAction>
         <AdminQuickAction href="/admin/bookings">Manage bookings</AdminQuickAction>

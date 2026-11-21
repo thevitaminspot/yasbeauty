@@ -1,13 +1,14 @@
 import { HomeClients } from "@/components/home-clients";
 import { HomeCollections } from "@/components/home-collections";
 import { HomeContact } from "@/components/home-contact";
-import { HomeCraft } from "@/components/home-craft";
 import { HomeHero } from "@/components/home-hero";
 import { HomeShadeStudio } from "@/components/home-shade-studio";
 import { HomeStudio } from "@/components/home-studio";
 import { getProducts } from "@/lib/products";
 import { homeStudioSlugs } from "@/lib/services";
 import { getServices } from "@/lib/studio-services";
+
+const DEFERRED_HOME_IDS = new Set(["aftercare-bright-serum"]);
 
 export default async function HomePage() {
   const products = await getProducts();
@@ -20,6 +21,11 @@ export default async function HomePage() {
       (product, index, list) =>
         list.findIndex((item) => item.id === product.id) === index,
     )
+    .sort((a, b) => {
+      const aBack = DEFERRED_HOME_IDS.has(a.id) ? 1 : 0;
+      const bBack = DEFERRED_HOME_IDS.has(b.id) ? 1 : 0;
+      return aBack - bBack;
+    })
     .slice(0, 10);
 
   const preferred = homeStudioSlugs
@@ -38,7 +44,6 @@ export default async function HomePage() {
       <HomeHero />
       <HomeCollections products={carousel} />
       <HomeShadeStudio />
-      <HomeCraft />
       <HomeStudio services={studio} />
       <HomeClients />
       <HomeContact />

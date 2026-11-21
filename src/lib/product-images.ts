@@ -58,13 +58,13 @@ export const productImageManifest = {
     label: "Bright Serum",
   },
   "aftercare-calming-gel": {
-    /** Hand packshot first — vertical CALMING GEL label reads clearly in 4:5 shop cards */
-    primary: "/products/aftercare/calming-gel-hand-v3.jpg",
+    /** Editorial upright + lifestyle — polished for 4:5 shop cards; hand shot kept for scale */
+    primary: "/products/aftercare/calming-gel-alt-v3.jpg",
     gallery: [
-      "/products/aftercare/calming-gel-hand-v3.jpg",
-      "/products/aftercare/calming-gel-pack-v3.jpg",
-      "/products/aftercare/calming-gel-hero-v3.jpg",
       "/products/aftercare/calming-gel-alt-v3.jpg",
+      "/products/aftercare/calming-gel-hand-v3.jpg",
+      "/products/aftercare/calming-gel-hero-v3.jpg",
+      "/products/aftercare/calming-gel-pack-v3.jpg",
       "/products/aftercare/calming-gel-results-v3.jpg",
     ],
     sourceAsset: "WhatsApp Calming Gel Red-Bye-Bye",
@@ -230,7 +230,7 @@ export const brandImages = {
   /** Dark-blended Smoky Black for NOXE-style black heroes */
   heroDark: "/hero/noxe-smoky-v2.jpg",
   /** Category / homepage art — lifestyle aftercare + kits */
-  aftercare: "/products/aftercare/calming-gel-hand-v3.jpg",
+  aftercare: "/products/aftercare/calming-gel-alt-v3.jpg",
   kits: "/products/kits/lamination-kit.jpg",
   advancedSerum: "/products/aftercare/advanced-serum.jpg",
 } as const;
