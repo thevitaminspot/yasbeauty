@@ -1,6 +1,6 @@
 "use client";
 
-import { Show, UserButton } from "@clerk/nextjs";
+import { UserButton, useAuth } from "@clerk/nextjs";
 import Link from "next/link";
 import { AccountIcon } from "@/components/account-icon";
 import { clerkAppearance } from "@/lib/clerk-appearance";
@@ -45,16 +45,17 @@ function CalendarIcon() {
   );
 }
 
-function AccountIconLink({ inverse = false }: { inverse?: boolean }) {
+function SignInLink({ inverse = false }: { inverse?: boolean }) {
   return (
     <Link
       href="/sign-in"
-      className={`nav-icon transition hover:opacity-60 ${
+      className={`inline-flex h-[2.65rem] items-center gap-2 px-2.5 text-[11px] font-medium uppercase tracking-[0.18em] transition hover:opacity-60 sm:h-[2.75rem] ${
         inverse ? "text-white" : "text-black"
       }`}
-      aria-label="Account"
+      aria-label="Sign in"
     >
-      <AccountIcon />
+      <AccountIcon className="size-[1.2rem] shrink-0" />
+      <span className="hidden sm:inline">Sign in</span>
     </Link>
   );
 }
@@ -80,39 +81,38 @@ const userButtonAppearance = {
   },
 } as const;
 
-/** Clerk-standard account control: UserButton when signed in, sign-in link when out. */
+/** Clerk-standard account control: UserButton when signed in, always-visible Sign in link when out or loading. */
 export function AccountMenuClerk({ inverse = false }: { inverse?: boolean }) {
+  const { isLoaded, isSignedIn } = useAuth();
+
+  if (!isLoaded || !isSignedIn) {
+    return <SignInLink inverse={inverse} />;
+  }
+
   return (
-    <>
-      <Show when="signed-out">
-        <AccountIconLink inverse={inverse} />
-      </Show>
-      <Show when="signed-in">
-        <div className="nav-icon inline-flex">
-          <UserButton
-            fallback={<AccountIconFallback inverse={inverse} />}
-            appearance={userButtonAppearance}
-            userProfileProps={{
-              appearance: clerkAppearance,
-            }}
-          >
-            <UserButton.MenuItems>
-              <UserButton.Link
-                label="My orders"
-                labelIcon={<BagIcon />}
-                href="/account/orders"
-              />
-              <UserButton.Link
-                label="My bookings"
-                labelIcon={<CalendarIcon />}
-                href="/account/bookings"
-              />
-              <UserButton.Action label="manageAccount" />
-              <UserButton.Action label="signOut" />
-            </UserButton.MenuItems>
-          </UserButton>
-        </div>
-      </Show>
-    </>
+    <div className="nav-icon inline-flex">
+      <UserButton
+        fallback={<AccountIconFallback inverse={inverse} />}
+        appearance={userButtonAppearance}
+        userProfileProps={{
+          appearance: clerkAppearance,
+        }}
+      >
+        <UserButton.MenuItems>
+          <UserButton.Link
+            label="My orders"
+            labelIcon={<BagIcon />}
+            href="/account/orders"
+          />
+          <UserButton.Link
+            label="My bookings"
+            labelIcon={<CalendarIcon />}
+            href="/account/bookings"
+          />
+          <UserButton.Action label="manageAccount" />
+          <UserButton.Action label="signOut" />
+        </UserButton.MenuItems>
+      </UserButton>
+    </div>
   );
 }

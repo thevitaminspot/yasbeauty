@@ -164,11 +164,20 @@ export function SiteHeader() {
               </li>
               <li>
                 <Link
+                  href="/sign-in"
+                  className="flex min-h-11 items-center text-sm uppercase tracking-[0.2em] text-neutral-400 transition hover:text-white"
+                  onClick={closeMenu}
+                >
+                  Sign in
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/account/orders"
                   className="flex min-h-11 items-center text-sm uppercase tracking-[0.2em] text-neutral-400 transition hover:text-white"
                   onClick={closeMenu}
                 >
-                  Account
+                  My orders
                 </Link>
               </li>
               <li>
