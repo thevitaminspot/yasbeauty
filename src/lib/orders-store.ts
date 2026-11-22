@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { readFile, writeFile } from "fs/promises";
 import { getDb, isDatabaseConfigured } from "@/db";
 import { orders as ordersTable } from "@/db/schema";
@@ -11,7 +11,7 @@ import {
 
 export type StoredOrder = {
   reference: string;
-  /** Paystack payment status */
+  /** Paystack payment status ("pending" before verification, "success" once paid) */
   status: string;
   fulfillmentStatus: FulfillmentStatus;
   amount: number;
@@ -73,24 +73,46 @@ async function readOrdersFile(): Promise<StoredOrder[]> {
   }
 }
 
+/** Reads confirmed/paid orders (excludes uncompleted pending checkouts). */
 export async function readOrders(): Promise<StoredOrder[]> {
   if (isDatabaseConfigured()) {
     const db = getDb();
     const rows = await db
       .select()
       .from(ordersTable)
+      .where(ne(ordersTable.status, "pending"))
       .orderBy(desc(ordersTable.createdAt))
-      .limit(200);
+      .limit(500);
     return rows.map(rowToOrder);
   }
-  return readOrdersFile();
+  const all = await readOrdersFile();
+  return all.filter((o) => o.status !== "pending");
 }
 
 export async function readOrdersForEmail(email: string): Promise<StoredOrder[]> {
   const normalized = email.trim().toLowerCase();
   if (!normalized) return [];
-  const all = await readOrders();
-  return all.filter((o) => o.email.trim().toLowerCase() === normalized);
+
+  if (isDatabaseConfigured()) {
+    const db = getDb();
+    const rows = await db
+      .select()
+      .from(ordersTable)
+      .where(
+        and(
+          ne(ordersTable.status, "pending"),
+          sql`LOWER(TRIM(${ordersTable.email})) = ${normalized}`,
+        ),
+      )
+      .orderBy(desc(ordersTable.createdAt));
+    return rows.map(rowToOrder);
+  }
+
+  const all = await readOrdersFile();
+  return all.filter(
+    (o) =>
+      o.status !== "pending" && o.email.trim().toLowerCase() === normalized,
+  );
 }
 
 export async function getOrderByReference(
@@ -113,7 +135,10 @@ export async function getOrderByReference(
   return orders.find((o) => o.reference === ref) ?? null;
 }
 
-/** Returns true when the order was newly stored (false if duplicate). */
+/**
+ * Persists a server-authoritative order record (atomic on conflict).
+ * Returns true when newly inserted, false if reference already existed.
+ */
 export async function appendOrder(order: StoredOrder): Promise<boolean> {
   const next = normalizeStored({
     ...order,
@@ -122,28 +147,25 @@ export async function appendOrder(order: StoredOrder): Promise<boolean> {
 
   if (isDatabaseConfigured()) {
     const db = getDb();
-    const existing = await db
-      .select({ reference: ordersTable.reference })
-      .from(ordersTable)
-      .where(eq(ordersTable.reference, next.reference))
-      .limit(1);
-    if (existing.length > 0) return false;
-
-    await db.insert(ordersTable).values({
-      reference: next.reference,
-      status: next.status,
-      fulfillmentStatus: next.fulfillmentStatus,
-      amount: next.amount,
-      currency: next.currency,
-      email: next.email,
-      customer: next.customer,
-      items: next.items,
-      delivery: next.delivery ?? null,
-      notes: next.notes ?? "",
-      channel: next.channel,
-      createdAt: new Date(next.createdAt),
-    });
-    return true;
+    const inserted = await db
+      .insert(ordersTable)
+      .values({
+        reference: next.reference,
+        status: next.status,
+        fulfillmentStatus: next.fulfillmentStatus,
+        amount: next.amount,
+        currency: next.currency,
+        email: next.email,
+        customer: next.customer,
+        items: next.items,
+        delivery: next.delivery ?? null,
+        notes: next.notes ?? "",
+        channel: next.channel,
+        createdAt: new Date(next.createdAt),
+      })
+      .onConflictDoNothing({ target: ordersTable.reference })
+      .returning({ reference: ordersTable.reference });
+    return inserted.length > 0;
   }
 
   const existing = await readOrdersFile();
@@ -152,10 +174,117 @@ export async function appendOrder(order: StoredOrder): Promise<boolean> {
   existing.unshift(next);
   await writeFile(
     ordersFilePath,
-    `${JSON.stringify(existing.slice(0, 200), null, 2)}\n`,
+    `${JSON.stringify(existing.slice(0, 500), null, 2)}\n`,
     "utf8",
   );
   return true;
+}
+
+/**
+ * Atomically confirms a server-created pending order only when the verified
+ * Paystack amount & currency match the authoritative server total.
+ */
+export async function confirmPendingOrder(input: {
+  reference: string;
+  paidAmount: number;
+  currency: string;
+}): Promise<{
+  ok: boolean;
+  transitioned: boolean;
+  order: StoredOrder | null;
+  reason?: string;
+}> {
+  const ref = input.reference.trim();
+  const currency = input.currency.trim().toUpperCase();
+  if (!ref || currency !== "NGN" || !Number.isFinite(input.paidAmount)) {
+    return {
+      ok: false,
+      transitioned: false,
+      order: null,
+      reason: "Invalid payment verification payload.",
+    };
+  }
+
+  const existing = await getOrderByReference(ref);
+  if (!existing) {
+    return {
+      ok: false,
+      transitioned: false,
+      order: null,
+      reason: "Unknown order reference.",
+    };
+  }
+
+  if (existing.currency.toUpperCase() !== currency) {
+    return {
+      ok: false,
+      transitioned: false,
+      order: existing,
+      reason: "Payment currency mismatch.",
+    };
+  }
+
+  if (input.paidAmount < existing.amount) {
+    return {
+      ok: false,
+      transitioned: false,
+      order: existing,
+      reason: "Paid amount is less than the order total.",
+    };
+  }
+
+  if (existing.status !== "pending") {
+    return { ok: true, transitioned: false, order: existing };
+  }
+
+  if (isDatabaseConfigured()) {
+    const db = getDb();
+    const updated = await db
+      .update(ordersTable)
+      .set({
+        status: "success",
+        fulfillmentStatus: "confirmed",
+      })
+      .where(
+        and(
+          eq(ordersTable.reference, ref),
+          eq(ordersTable.status, "pending"),
+          eq(ordersTable.currency, "NGN"),
+        ),
+      )
+      .returning();
+
+    if (updated[0]) {
+      return { ok: true, transitioned: true, order: rowToOrder(updated[0]) };
+    }
+    const refreshed = await getOrderByReference(ref);
+    return {
+      ok: Boolean(refreshed && refreshed.status === "success"),
+      transitioned: false,
+      order: refreshed,
+    };
+  }
+
+  const orders = await readOrdersFile();
+  const index = orders.findIndex((o) => o.reference === ref);
+  if (index < 0) {
+    return { ok: false, transitioned: false, order: null };
+  }
+  if (orders[index].status !== "pending") {
+    return { ok: true, transitioned: false, order: orders[index] };
+  }
+  const confirmed: StoredOrder = {
+    ...orders[index],
+    status: "success",
+    fulfillmentStatus: "confirmed",
+  };
+  orders[index] = confirmed;
+  await writeFile(
+    ordersFilePath,
+    `${JSON.stringify(orders.slice(0, 500), null, 2)}\n`,
+    "utf8",
+  );
+  return { ok: true, transitioned: true, order: confirmed };
 }
 
 export async function updateOrderFulfillment(
@@ -178,7 +307,7 @@ export async function updateOrderFulfillment(
   orders[index] = { ...orders[index], fulfillmentStatus };
   await writeFile(
     ordersFilePath,
-    `${JSON.stringify(orders.slice(0, 200), null, 2)}\n`,
+    `${JSON.stringify(orders.slice(0, 500), null, 2)}\n`,
     "utf8",
   );
   return orders[index];

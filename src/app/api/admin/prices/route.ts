@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { revalidateCatalog } from "@/lib/admin-catalog";
+import { assertSameOriginJson } from "@/lib/booking-token";
 import { readProducts, writeProducts } from "@/lib/products-store";
 import { isStoreAdmin } from "@/lib/store-admin";
+
+const MAX_PRICE_NAIRA = 100_000_000;
 
 export async function GET() {
   if (!(await isStoreAdmin())) {
@@ -26,34 +29,45 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  let updates: { id: string; price: number }[] = [];
+  const csrfError = assertSameOriginJson(request);
+  if (csrfError) {
+    return NextResponse.json({ error: csrfError }, { status: 403 });
+  }
+
+  let updates: { id: unknown; price: unknown }[];
   try {
-    const body = (await request.json()) as {
-      updates?: { id: string; price: number }[];
-    };
-    updates = body.updates ?? [];
+    const body = (await request.json()) as { updates?: unknown };
+    if (!Array.isArray(body.updates) || body.updates.length > 200) {
+      return NextResponse.json(
+        { error: "Invalid updates list." },
+        { status: 400 },
+      );
+    }
+    updates = body.updates as { id: unknown; price: unknown }[];
   } catch {
     return NextResponse.json({ error: "Invalid body" }, { status: 400 });
   }
 
   const products = await readProducts();
   for (const row of updates) {
-    const index = products.findIndex((p) => p.id === row.id);
-    if (index < 0) {
+    const id = typeof row?.id === "string" ? row.id.trim() : "";
+    const price = Number(row?.price);
+    const index = products.findIndex((p) => p.id === id);
+    if (!id || index < 0) {
       return NextResponse.json(
-        { error: `Unknown product id: ${row.id}` },
+        { error: "Unknown product id." },
         { status: 400 },
       );
     }
-    if (!Number.isFinite(row.price) || row.price < 100) {
+    if (!Number.isFinite(price) || price < 100 || price > MAX_PRICE_NAIRA) {
       return NextResponse.json(
-        { error: "Price must be at least ₦100" },
+        { error: "Price must be between ₦100 and ₦100,000,000." },
         { status: 400 },
       );
     }
     products[index] = {
       ...products[index],
-      price: Math.round(row.price),
+      price: Math.round(price),
     };
   }
 

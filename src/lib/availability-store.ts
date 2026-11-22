@@ -71,15 +71,19 @@ export async function writeBlockedDates(rows: BlockedDate[]): Promise<void> {
 
   if (isDatabaseConfigured()) {
     const db = getDb();
-    await db.delete(blockedDatesTable);
     if (sorted.length > 0) {
-      await db.insert(blockedDatesTable).values(
-        sorted.map((row) => ({
-          id: row.id,
-          date: row.date,
-          reason: row.reason,
-        })),
-      );
+      await db.batch([
+        db.delete(blockedDatesTable),
+        db.insert(blockedDatesTable).values(
+          sorted.map((row) => ({
+            id: row.id,
+            date: row.date,
+            reason: row.reason,
+          })),
+        ),
+      ]);
+    } else {
+      await db.delete(blockedDatesTable);
     }
     return;
   }
@@ -176,11 +180,28 @@ export async function writeAvailability(
   );
 }
 
+function studioTodayIso(): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Africa/Lagos",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
 export async function isDateBookable(
   date: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!parseIsoDate(date)) {
     return { ok: false, error: "Choose a valid date." };
+  }
+
+  if (date < studioTodayIso()) {
+    return { ok: false, error: "Choose today or an upcoming date." };
   }
 
   const weekday = weekdayIndex(date);

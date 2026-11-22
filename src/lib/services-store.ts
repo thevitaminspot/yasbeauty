@@ -168,9 +168,13 @@ export async function readServices(): Promise<StudioService[]> {
 export async function writeServices(services: StudioService[]): Promise<void> {
   if (isDatabaseConfigured()) {
     const db = getDb();
-    await db.delete(servicesTable);
     if (services.length > 0) {
-      await db.insert(servicesTable).values(services.map(serviceToRow));
+      await db.batch([
+        db.delete(servicesTable),
+        db.insert(servicesTable).values(services.map(serviceToRow)),
+      ]);
+    } else {
+      await db.delete(servicesTable);
     }
     return;
   }
@@ -183,7 +187,19 @@ export async function upsertService(
   if (isDatabaseConfigured()) {
     const db = getDb();
     const row = serviceToRow(service);
-    const { id: _id, ...update } = row;
+    const update = {
+      slug: row.slug,
+      name: row.name,
+      duration: row.duration,
+      fromPrice: row.fromPrice,
+      wasPrice: row.wasPrice,
+      deposit: row.deposit,
+      summary: row.summary,
+      description: row.description,
+      image: row.image,
+      featured: row.featured,
+      updatedAt: row.updatedAt,
+    };
     await db
       .insert(servicesTable)
       .values(row)

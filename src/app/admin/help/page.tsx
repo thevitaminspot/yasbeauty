@@ -5,6 +5,7 @@ import {
   AdminQuickAction,
   AdminQuickActions,
 } from "@/components/admin/ui";
+import { requireAdminPage } from "@/lib/store-admin";
 
 export const metadata = { title: "Help" };
 export const instant = false;
@@ -115,7 +116,8 @@ const sections = [
   },
 ] as const;
 
-export default function AdminHelpPage() {
+export default async function AdminHelpPage() {
+  await requireAdminPage();
   return (
     <div>
       <AdminPageHeader

@@ -4,11 +4,13 @@ import {
   readAvailability,
   readBlockedDates,
 } from "@/lib/availability-store";
+import { requireAdminPage } from "@/lib/store-admin";
 
 export const metadata = { title: "Hours" };
 export const instant = false;
 
 export default async function AdminAvailabilityPage() {
+  await requireAdminPage();
   const [availability, blocked] = await Promise.all([
     readAvailability(),
     readBlockedDates(),

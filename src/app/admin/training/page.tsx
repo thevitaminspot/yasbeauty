@@ -1,11 +1,13 @@
 import { TrainingManager } from "@/components/admin/training-manager";
 import { AdminPageHeader } from "@/components/admin/ui";
+import { requireAdminPage } from "@/lib/store-admin";
 import { readTrainingSettings } from "@/lib/training-store";
 
 export const metadata = { title: "Training" };
 export const instant = false;
 
 export default async function AdminTrainingPage() {
+  await requireAdminPage();
   const settings = await readTrainingSettings();
 
   return (

@@ -5,6 +5,7 @@ import { AdminPageHeader, AdminPanel } from "@/components/admin/ui";
 import { fulfillmentLabel } from "@/lib/delivery-types";
 import { formatNaira } from "@/lib/format";
 import { getOrderByReference } from "@/lib/orders-store";
+import { requireAdminPage } from "@/lib/store-admin";
 
 export const instant = false;
 
@@ -33,6 +34,7 @@ export async function generateMetadata({ params }: PageProps) {
 }
 
 export default async function AdminOrderDetailPage({ params }: PageProps) {
+  await requireAdminPage();
   const { reference: raw } = await params;
   const reference = decodeURIComponent(raw);
   const order = await getOrderByReference(reference);

@@ -136,10 +136,11 @@ async function sendMail(input: {
     return { ok: false as const, skipped: true as const };
   }
 
+  const subject = input.subject.replace(/[\r\n]+/g, " ").trim().slice(0, 240);
   const preferredFrom = fromAddress();
   const fallbackFrom = formatFrom(site.name, "onboarding@resend.dev");
   let from = preferredFrom;
-  let { data, error } = await sendOnce(client, { ...input, from, to });
+  let { data, error } = await sendOnce(client, { ...input, subject, from, to });
 
   // Unverified custom domain → retry with Resend test sender.
   if (error && from !== fallbackFrom) {
@@ -147,6 +148,7 @@ async function sendMail(input: {
     from = fallbackFrom;
     ({ data, error } = await sendOnce(client, {
       ...input,
+      subject,
       from,
       to,
       idempotencyKey: input.idempotencyKey
@@ -179,7 +181,8 @@ function escapeHtml(value: string) {
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
 }
 
 /** Public site URL for email links/images — never localhost (clients can't load it). */
@@ -324,7 +327,7 @@ export async function sendOrderEmails(order: StoredOrder) {
     <p>Ship to:<br/>
     ${escapeHtml(order.customer.address)}<br/>
     ${escapeHtml(order.customer.city)}</p>
-    <p><a href="${escapeHtml(`${siteUrl}/account/orders/${order.reference}`)}" style="color:#111">View order</a></p>
+    <p><a href="${escapeHtml(`${siteUrl}/account/orders/${encodeURIComponent(order.reference)}`)}" style="color:#111">View order</a></p>
   `;
 
   const adminBody = `
@@ -387,7 +390,7 @@ export async function sendOrderFulfillmentEmails(
     <strong>Reference:</strong> ${escapeHtml(order.reference)}<br/>
     <strong>Total:</strong> ${escapeHtml(total)}</p>
     <p style="white-space:pre-line">${escapeHtml(items)}${delivery ? `\n${escapeHtml(delivery)}` : ""}</p>
-    <p><a href="${escapeHtml(`${siteUrl}/account/orders/${order.reference}`)}" style="color:#111">Track order</a></p>
+    <p><a href="${escapeHtml(`${siteUrl}/account/orders/${encodeURIComponent(order.reference)}`)}" style="color:#111">Track order</a></p>
   `;
 
   const adminBody = `
@@ -435,7 +438,7 @@ export async function sendBookingEmails(booking: BookingRequest) {
     <p><strong>When:</strong> ${escapeHtml(when)}<br/>
     <strong>Deposit:</strong> ${escapeHtml(deposit)}<br/>
     <strong>Reference:</strong> ${escapeHtml(booking.depositReference ?? booking.id)}</p>
-    <p><a href="${escapeHtml(`${siteUrl}/account/bookings/${booking.id}`)}" style="color:#111">View booking</a></p>
+    <p><a href="${escapeHtml(`${siteUrl}/account/bookings/${encodeURIComponent(booking.id)}`)}" style="color:#111">View booking</a></p>
   `;
 
   const adminBody = `
@@ -482,7 +485,7 @@ export async function sendBookingConfirmedEmails(booking: BookingRequest) {
     <p>Hi ${escapeHtml(booking.name)},</p>
     <p>Your <strong>${escapeHtml(booking.serviceName)}</strong> appointment is confirmed.</p>
     <p><strong>When:</strong> ${escapeHtml(when)}</p>
-    <p><a href="${escapeHtml(`${siteUrl}/account/bookings/${booking.id}`)}" style="color:#111">View booking</a></p>
+    <p><a href="${escapeHtml(`${siteUrl}/account/bookings/${encodeURIComponent(booking.id)}`)}" style="color:#111">View booking</a></p>
   `;
 
   const adminBody = `

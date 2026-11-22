@@ -1,11 +1,13 @@
 import { SystemHealthPanel } from "@/components/admin/system-health-panel";
 import { AdminPageHeader, AdminPanel } from "@/components/admin/ui";
 import { site } from "@/lib/site";
+import { requireAdminPage } from "@/lib/store-admin";
 
 export const metadata = { title: "System" };
 export const instant = false;
 
-export default function AdminSystemPage() {
+export default async function AdminSystemPage() {
+  await requireAdminPage();
   return (
     <div>
       <AdminPageHeader

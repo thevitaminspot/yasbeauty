@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { AdminShell } from "@/components/admin/shell";
 import { AdminUnauthorized } from "@/app/admin/unauthorized";
 import { isAuthEnabled } from "@/lib/auth-config";
-import { isStoreAdmin } from "@/lib/store-admin";
+import { isDevAdminBypassEnabled, isStoreAdmin } from "@/lib/store-admin";
 
 export const metadata = {
   title: "Admin",
@@ -13,7 +13,10 @@ export const instant = false;
 
 async function AdminGate({ children }: { children: React.ReactNode }) {
   if (!isAuthEnabled()) {
-    return <AdminShell>{children}</AdminShell>;
+    if (isDevAdminBypassEnabled()) {
+      return <AdminShell>{children}</AdminShell>;
+    }
+    return <AdminUnauthorized authDisabled />;
   }
 
   if (await isStoreAdmin()) {

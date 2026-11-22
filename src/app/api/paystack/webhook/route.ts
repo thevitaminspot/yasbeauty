@@ -1,14 +1,20 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
+import { getPaystackSecretKey, isPaystackConfigured } from "@/lib/paystack";
 import { fulfillBookingDeposit } from "@/lib/paystack-fulfill-booking";
 import { fulfillPaidPaystackOrder } from "@/lib/paystack-fulfill";
 
 function verifyPaystackSignature(rawBody: string, signature: string | null) {
-  const secret = process.env.PAYSTACK_SECRET_KEY?.trim();
-  if (!secret || !signature) return false;
+  if (!signature) return false;
+  let secret: string;
+  try {
+    secret = getPaystackSecretKey();
+  } catch {
+    return false;
+  }
   const hash = createHmac("sha512", secret).update(rawBody).digest("hex");
   const a = Buffer.from(hash);
-  const b = Buffer.from(signature);
+  const b = Buffer.from(signature.trim());
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
@@ -18,6 +24,13 @@ function verifyPaystackSignature(rawBody: string, signature: string | null) {
  * Events: at least charge.success
  */
 export async function POST(request: Request) {
+  if (!isPaystackConfigured()) {
+    return NextResponse.json(
+      { error: "Webhook service unavailable" },
+      { status: 503 },
+    );
+  }
+
   const rawBody = await request.text();
   const signature = request.headers.get("x-paystack-signature");
 
@@ -43,24 +56,29 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  if (event.event === "charge.success" && event.data?.reference) {
+  if (
+    event.event === "charge.success" &&
+    event.data?.status === "success" &&
+    event.data?.reference
+  ) {
     const meta = event.data.metadata ?? {};
     const kind = String(meta.kind ?? "");
+    const currency = event.data.currency ?? "";
 
     if (kind === "booking_deposit") {
       await fulfillBookingDeposit({
         reference: event.data.reference,
         amount: event.data.amount ?? 0,
+        currency,
         metadata: meta,
       });
     } else {
       await fulfillPaidPaystackOrder({
         reference: event.data.reference,
-        status: event.data.status ?? "success",
+        status: event.data.status,
         amount: event.data.amount ?? 0,
-        currency: event.data.currency ?? "NGN",
+        currency,
         email: event.data.customer?.email ?? "",
-        metadata: meta,
       });
     }
   }

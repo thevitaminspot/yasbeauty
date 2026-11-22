@@ -1,4 +1,6 @@
 import "server-only";
+import { Ratelimit } from "@upstash/ratelimit";
+import { Redis } from "@upstash/redis";
 import { NextResponse } from "next/server";
 
 type Bucket = {
@@ -8,21 +10,42 @@ type Bucket = {
 
 type Store = Map<string, Bucket>;
 
+const MAX_STORE_ENTRIES = 10_000;
+
 function getStore(): Store {
   const g = globalThis as typeof globalThis & { __yasRateLimit?: Store };
   if (!g.__yasRateLimit) g.__yasRateLimit = new Map();
   return g.__yasRateLimit;
 }
 
-/** Best-effort client IP (Vercel sets x-forwarded-for). */
+function pruneStore(store: Store, now: number) {
+  if (store.size < 250) return;
+  for (const [key, bucket] of store) {
+    if (bucket.resetAt <= now) {
+      store.delete(key);
+    }
+  }
+  while (store.size >= MAX_STORE_ENTRIES) {
+    const oldest = store.keys().next().value;
+    if (oldest === undefined) break;
+    store.delete(oldest);
+  }
+}
+
+/**
+ * Best-effort client IP. Prefers platform-managed headers (`x-vercel-forwarded-for`,
+ * `x-real-ip`) over client-prependable `x-forwarded-for`.
+ */
 export function clientIpFromHeaders(headerStore: Headers): string {
+  const vercel = headerStore.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  if (vercel) return vercel;
+  const real = headerStore.get("x-real-ip")?.trim();
+  if (real) return real;
   const forwarded = headerStore.get("x-forwarded-for");
   if (forwarded) {
     const first = forwarded.split(",")[0]?.trim();
     if (first) return first;
   }
-  const real = headerStore.get("x-real-ip")?.trim();
-  if (real) return real;
   return "unknown";
 }
 
@@ -37,9 +60,73 @@ export type RateLimitResult = {
   resetAt: number;
 };
 
+function envInt(name: string, fallback: number) {
+  const raw = process.env[name]?.trim();
+  if (!raw) return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+
+/** Per-IP limits for abuse-prone write paths. Override via env for tests. */
+export const RATE_LIMITS = {
+  booking: {
+    limit: envInt("RATE_LIMIT_BOOKING", 8),
+    windowMs: envInt("RATE_LIMIT_BOOKING_WINDOW_MS", 10 * 60 * 1000),
+  },
+  contact: {
+    limit: envInt("RATE_LIMIT_CONTACT", 6),
+    windowMs: envInt("RATE_LIMIT_CONTACT_WINDOW_MS", 10 * 60 * 1000),
+  },
+  checkout: {
+    limit: envInt("RATE_LIMIT_CHECKOUT", 15),
+    windowMs: envInt("RATE_LIMIT_CHECKOUT_WINDOW_MS", 10 * 60 * 1000),
+  },
+  verify: {
+    limit: envInt("RATE_LIMIT_VERIFY", 40),
+    windowMs: envInt("RATE_LIMIT_VERIFY_WINDOW_MS", 10 * 60 * 1000),
+  },
+} as const;
+
+export type RateLimitBucket = keyof typeof RATE_LIMITS;
+
+function upstashConfigured() {
+  // Match Redis.fromEnv(): UPSTASH_* with KV_REST_API_* fallbacks (Vercel Storage).
+  const url =
+    process.env.UPSTASH_REDIS_REST_URL?.trim() ||
+    process.env.KV_REST_API_URL?.trim();
+  const token =
+    process.env.UPSTASH_REDIS_REST_TOKEN?.trim() ||
+    process.env.KV_REST_API_TOKEN?.trim();
+  return Boolean(url && token);
+}
+
+const upstashLimiters = new Map<RateLimitBucket, Ratelimit>();
+
+function getUpstashLimiter(bucket: RateLimitBucket): Ratelimit | null {
+  if (!upstashConfigured()) return null;
+  const cached = upstashLimiters.get(bucket);
+  if (cached) return cached;
+
+  const cfg = RATE_LIMITS[bucket];
+  const windowSec = Math.max(1, Math.ceil(cfg.windowMs / 1000));
+  const prefix =
+    process.env.RATE_LIMIT_PREFIX?.trim() ||
+    `yasbeauty:${process.env.NEON_BRANCH ?? "local"}`;
+
+  const limiter = new Ratelimit({
+    redis: Redis.fromEnv(),
+    limiter: Ratelimit.slidingWindow(cfg.limit, `${windowSec} s`),
+    prefix: `${prefix}:${bucket}`,
+    timeout: 1_000,
+    analytics: false,
+  });
+  upstashLimiters.set(bucket, limiter);
+  return limiter;
+}
+
 /**
  * Fixed-window counter per key (typically `bucket:ip`).
- * In-memory — works in local/dev and soft-limits per serverless isolate.
+ * Bounded in-memory store — used when Upstash is not configured.
  */
 export function checkRateLimit(
   key: string,
@@ -47,6 +134,8 @@ export function checkRateLimit(
 ): RateLimitResult {
   const store = getStore();
   const now = Date.now();
+  pruneStore(store, now);
+
   let bucket = store.get(key);
   if (!bucket || bucket.resetAt <= now) {
     bucket = { count: 0, resetAt: now + windowMs };
@@ -59,6 +148,34 @@ export function checkRateLimit(
     remaining: Math.max(0, limit - bucket.count),
     resetAt: bucket.resetAt,
   };
+}
+
+async function checkRateLimitAsync(
+  bucket: RateLimitBucket,
+  identity: string,
+): Promise<RateLimitResult> {
+  const cfg = RATE_LIMITS[bucket];
+  const limiter = getUpstashLimiter(bucket);
+  if (!limiter) {
+    return checkRateLimit(`${bucket}:${identity}`, cfg);
+  }
+
+  try {
+    const result = await limiter.limit(identity);
+    if (result.reason === "timeout") {
+      console.error("[rate-limit] Upstash timed out — falling back to memory");
+      return checkRateLimit(`${bucket}:${identity}`, cfg);
+    }
+    return {
+      ok: result.success,
+      limit: result.limit,
+      remaining: result.remaining,
+      resetAt: result.reset,
+    };
+  } catch (error) {
+    console.error("[rate-limit] Upstash failed — falling back to memory", error);
+    return checkRateLimit(`${bucket}:${identity}`, cfg);
+  }
 }
 
 export function rateLimitHeaders(result: RateLimitResult): HeadersInit {
@@ -82,35 +199,31 @@ export function rateLimitedJson(result: RateLimitResult) {
   );
 }
 
-function envInt(name: string, fallback: number) {
-  const raw = process.env[name]?.trim();
-  if (!raw) return fallback;
-  const n = Number(raw);
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
-}
-
-/** Per-IP limits for abuse-prone write paths. Override via env for tests. */
-export const RATE_LIMITS = {
-  booking: {
-    limit: envInt("RATE_LIMIT_BOOKING", 8),
-    windowMs: envInt("RATE_LIMIT_BOOKING_WINDOW_MS", 10 * 60 * 1000),
-  },
-  checkout: {
-    limit: envInt("RATE_LIMIT_CHECKOUT", 15),
-    windowMs: envInt("RATE_LIMIT_CHECKOUT_WINDOW_MS", 10 * 60 * 1000),
-  },
-  verify: {
-    limit: envInt("RATE_LIMIT_VERIFY", 40),
-    windowMs: envInt("RATE_LIMIT_VERIFY_WINDOW_MS", 10 * 60 * 1000),
-  },
-} as const;
-
 export function enforceRateLimit(
   request: Request,
-  bucket: keyof typeof RATE_LIMITS,
+  bucket: RateLimitBucket,
 ) {
   const cfg = RATE_LIMITS[bucket];
+  // Sync path for routes that cannot await yet — memory only.
+  // Prefer enforceRateLimitAsync when Upstash is connected.
+  if (upstashConfigured()) {
+    // Fire-and-forget sync callers still get memory limits; async callers
+    // should use enforceRateLimitAsync for shared Redis counters.
+    const result = checkRateLimit(`${bucket}:${clientIp(request)}`, cfg);
+    if (result.ok) return null;
+    return rateLimitedJson(result);
+  }
   const result = checkRateLimit(`${bucket}:${clientIp(request)}`, cfg);
+  if (result.ok) return null;
+  return rateLimitedJson(result);
+}
+
+/** Shared Redis (Upstash) when configured; otherwise in-memory. */
+export async function enforceRateLimitAsync(
+  request: Request,
+  bucket: RateLimitBucket,
+) {
+  const result = await checkRateLimitAsync(bucket, clientIp(request));
   if (result.ok) return null;
   return rateLimitedJson(result);
 }
@@ -118,7 +231,7 @@ export function enforceRateLimit(
 /** For server actions (no Request object). */
 export function enforceRateLimitFromHeaders(
   headerStore: Headers,
-  bucket: keyof typeof RATE_LIMITS,
+  bucket: RateLimitBucket,
 ): { ok: true } | { ok: false; error: string } {
   const cfg = RATE_LIMITS[bucket];
   const result = checkRateLimit(
@@ -132,7 +245,26 @@ export function enforceRateLimitFromHeaders(
   };
 }
 
+export async function enforceRateLimitFromHeadersAsync(
+  headerStore: Headers,
+  bucket: RateLimitBucket,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const result = await checkRateLimitAsync(
+    bucket,
+    clientIpFromHeaders(headerStore),
+  );
+  if (result.ok) return { ok: true };
+  return {
+    ok: false,
+    error: "Too many requests. Please try again shortly.",
+  };
+}
+
 /** Test helper — clears in-memory counters. */
 export function resetRateLimitStoreForTests() {
   getStore().clear();
+}
+
+export function isUpstashRateLimitEnabled() {
+  return upstashConfigured();
 }

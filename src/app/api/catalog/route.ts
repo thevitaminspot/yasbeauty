@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { readProducts } from "@/lib/products-store";
+import { getProducts } from "@/lib/products";
 
 export async function GET() {
-  const products = await readProducts();
+  const products = await getProducts();
   return NextResponse.json({ products });
 }

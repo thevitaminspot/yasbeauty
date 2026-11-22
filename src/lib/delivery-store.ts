@@ -147,11 +147,12 @@ export function resolveDeliverySelection(
   },
 ): OrderDelivery | { error: string } {
   if (input.zone === "abuja") {
-    const area =
-      settings.abujaAreas.find((a) => a.id === input.areaId) ??
-      settings.abujaAreas[0];
+    const areaId = typeof input.areaId === "string" ? input.areaId.trim() : "";
+    const area = areaId
+      ? settings.abujaAreas.find((a) => a.id === areaId)
+      : undefined;
     if (!area) {
-      return { error: "Choose an Abuja delivery area." };
+      return { error: "Choose a valid Abuja delivery area." };
     }
     return {
       zone: "abuja",

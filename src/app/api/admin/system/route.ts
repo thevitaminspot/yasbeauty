@@ -5,6 +5,7 @@ import { readAvailability } from "@/lib/availability-store";
 import { readDeliverySettings } from "@/lib/delivery-store";
 import { readProducts } from "@/lib/products-store";
 import { readServices } from "@/lib/services-store";
+import { assertSameOriginJson } from "@/lib/booking-token";
 import { isStoreAdmin } from "@/lib/store-admin";
 
 export const instant = false;
@@ -49,6 +50,11 @@ export async function POST(request: Request) {
   try {
     if (!(await isStoreAdmin())) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const csrfError = assertSameOriginJson(request);
+    if (csrfError) {
+      return NextResponse.json({ error: csrfError }, { status: 403 });
     }
 
     let body: { action?: string };

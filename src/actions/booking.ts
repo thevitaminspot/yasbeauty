@@ -6,9 +6,10 @@ import {
   readAvailability,
 } from "@/lib/availability-store";
 import { bookingDepositNaira, isTrainingService } from "@/lib/booking-deposit";
+import { isValidEmail, signBookingToken } from "@/lib/booking-token";
 import { appendBooking } from "@/lib/bookings-store";
 import { nairaToKobo } from "@/lib/paystack";
-import { enforceRateLimitFromHeaders } from "@/lib/rate-limit";
+import { enforceRateLimitFromHeadersAsync } from "@/lib/rate-limit";
 import { getServiceBySlug } from "@/lib/studio-services";
 import { readTrainingSettings } from "@/lib/training-store";
 import { cohortLabel } from "@/lib/training-types";
@@ -24,22 +25,29 @@ export async function createBookingRequest(input: {
   cohortId?: string;
   notes?: string;
 }) {
-  const rate = enforceRateLimitFromHeaders(await headers(), "booking");
+  const rate = await enforceRateLimitFromHeadersAsync(await headers(), "booking");
   if (!rate.ok) return { error: rate.error };
 
-  const service = await getServiceBySlug(input.serviceSlug);
+  const serviceSlug =
+    typeof input.serviceSlug === "string" ? input.serviceSlug.trim() : "";
+  const service = await getServiceBySlug(serviceSlug);
   if (!service) {
     return { error: "That service isn’t available." };
   }
 
-  const name = input.name?.trim() ?? "";
-  const phone = input.phone?.trim() ?? "";
-  const email = input.email?.trim() ?? "";
+  const name =
+    typeof input.name === "string" ? input.name.trim().slice(0, 120) : "";
+  const phone =
+    typeof input.phone === "string" ? input.phone.trim().slice(0, 40) : "";
+  const email =
+    typeof input.email === "string" ? input.email.trim().slice(0, 254) : "";
+  const notes =
+    typeof input.notes === "string" ? input.notes.trim().slice(0, 1500) : "";
 
   if (name.length < 2) return { error: "Enter your full name." };
   if (phone.length < 7) return { error: "Enter a valid phone number." };
-  if (!email || !email.includes("@")) {
-    return { error: "Email is required to pay your deposit." };
+  if (!isValidEmail(email)) {
+    return { error: "Enter a valid email address to pay your deposit." };
   }
 
   let preferredDate = "";
@@ -51,7 +59,8 @@ export async function createBookingRequest(input: {
       preferredDate = "Will be announced";
       preferredTime = "Next cohort";
     } else {
-      const cohortId = input.cohortId?.trim() ?? "";
+      const cohortId =
+        typeof input.cohortId === "string" ? input.cohortId.trim() : "";
       const cohort = training.cohorts.find((c) => c.id === cohortId);
       if (!cohort) {
         return { error: "Choose a training cohort." };
@@ -60,8 +69,10 @@ export async function createBookingRequest(input: {
       preferredTime = "Cohort";
     }
   } else {
-    preferredDate = input.preferredDate?.trim() ?? "";
-    preferredTime = input.preferredTime?.trim() ?? "";
+    preferredDate =
+      typeof input.preferredDate === "string" ? input.preferredDate.trim() : "";
+    preferredTime =
+      typeof input.preferredTime === "string" ? input.preferredTime.trim() : "";
 
     if (!preferredDate) return { error: "Choose a preferred date." };
     if (!preferredTime) return { error: "Choose a preferred time." };
@@ -93,7 +104,7 @@ export async function createBookingRequest(input: {
     email,
     preferredDate,
     preferredTime,
-    notes: input.notes?.trim() ?? "",
+    notes,
     depositAmount: nairaToKobo(depositNaira),
     depositReference: null,
   });
@@ -101,6 +112,7 @@ export async function createBookingRequest(input: {
   return {
     ok: true as const,
     booking,
+    bookingToken: signBookingToken(booking.id),
     depositNaira,
   };
 }

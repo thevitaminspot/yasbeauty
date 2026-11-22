@@ -1,5 +1,6 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { revalidateTag } from "next/cache";
 import { readFile, writeFile } from "fs/promises";
 import { catalogBase } from "@/lib/catalog-base";
 import { getDb, isDatabaseConfigured } from "@/db";
@@ -239,9 +240,13 @@ export async function readProducts(): Promise<Product[]> {
 export async function writeProducts(products: Product[]): Promise<void> {
   if (isDatabaseConfigured()) {
     const db = getDb();
-    await db.delete(productsTable);
     if (products.length > 0) {
-      await db.insert(productsTable).values(products.map(productToRow));
+      await db.batch([
+        db.delete(productsTable),
+        db.insert(productsTable).values(products.map(productToRow)),
+      ]);
+    } else {
+      await db.delete(productsTable);
     }
     return;
   }
@@ -252,7 +257,26 @@ export async function upsertProduct(product: Product): Promise<Product> {
   if (isDatabaseConfigured()) {
     const db = getDb();
     const row = productToRow(product);
-    const { id: _id, ...update } = row;
+    const update = {
+      slug: row.slug,
+      name: row.name,
+      category: row.category,
+      price: row.price,
+      wasPrice: row.wasPrice,
+      volume: row.volume,
+      stock: row.stock,
+      tagline: row.tagline,
+      description: row.description,
+      image: row.image,
+      images: row.images,
+      featured: row.featured,
+      bestseller: row.bestseller,
+      shade: row.shade,
+      ingredients: row.ingredients,
+      usage: row.usage,
+      cautions: row.cautions,
+      updatedAt: row.updatedAt,
+    };
     await db
       .insert(productsTable)
       .values(row)
@@ -299,17 +323,43 @@ export async function deleteProduct(id: string): Promise<boolean> {
   return true;
 }
 
-/** Reduce remaining stock after a paid order. Never goes below zero. */
+/** Atomically reduce remaining stock after a paid order. Never goes below zero. */
 export async function decrementStock(
   items: { id: string; quantity: number }[],
 ): Promise<void> {
   if (!items.length) return;
-  const products = await readProducts();
+
+  const totals = new Map<string, number>();
+  for (const item of items) {
+    const qty = Math.floor(Number(item.quantity));
+    if (!item.id || !Number.isFinite(qty) || qty <= 0) continue;
+    totals.set(item.id, (totals.get(item.id) ?? 0) + qty);
+  }
+  if (totals.size === 0) return;
+
+  if (isDatabaseConfigured()) {
+    const db = getDb();
+    for (const [id, qty] of totals) {
+      await db
+        .update(productsTable)
+        .set({
+          stock: sql`GREATEST(0, ${productsTable.stock} - ${qty})`,
+          updatedAt: new Date(),
+        })
+        .where(eq(productsTable.id, id));
+    }
+    try {
+      revalidateTag("catalog-products", "max");
+    } catch {
+      // Outside Next.js request context (e.g. CLI scripts)
+    }
+    return;
+  }
+
+  const products = await readProductsFile();
   let changed = false;
   const next = products.map((product) => {
-    const sold = items
-      .filter((item) => item.id === product.id)
-      .reduce((sum, item) => sum + Math.max(0, item.quantity), 0);
+    const sold = totals.get(product.id) ?? 0;
     if (!sold) return product;
     changed = true;
     return {
@@ -317,5 +367,12 @@ export async function decrementStock(
       stock: Math.max(0, product.stock - sold),
     };
   });
-  if (changed) await writeProducts(next);
+  if (changed) {
+    await writeProductsFile(next);
+    try {
+      revalidateTag("catalog-products", "max");
+    } catch {
+      // Outside Next.js request context
+    }
+  }
 }

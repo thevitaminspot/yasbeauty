@@ -116,6 +116,28 @@ function parseCautions(text: string) {
     .filter(Boolean);
 }
 
+const MAX_MONEY_NAIRA = 100_000_000;
+const MAX_STOCK = 1_000_000;
+const VALID_BOOKING_STATUSES = new Set<BookingRequest["status"]>([
+  "pending",
+  "confirmed",
+  "completed",
+  "cancelled",
+]);
+
+function isSafeImageSrc(src: string): boolean {
+  if (src.startsWith("/") && !src.startsWith("//")) return true;
+  try {
+    const parsed = new URL(src);
+    return (
+      parsed.protocol === "https:" &&
+      parsed.hostname === "res.cloudinary.com"
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function saveProduct(
   input: ProductInput,
 ): Promise<ActionResult & { product?: Product }> {
@@ -131,8 +153,8 @@ export async function saveProduct(
   }
 
   const price = Number(input.price);
-  if (!Number.isFinite(price) || price < 100) {
-    return { ok: false, error: "Price must be at least ₦100." };
+  if (!Number.isFinite(price) || price < 100 || price > MAX_MONEY_NAIRA) {
+    return { ok: false, error: "Price must be between ₦100 and ₦100,000,000." };
   }
 
   const wasRaw =
@@ -141,7 +163,10 @@ export async function saveProduct(
     String(input.wasPrice).trim() === ""
       ? null
       : Number(input.wasPrice);
-  if (wasRaw !== null && (!Number.isFinite(wasRaw) || wasRaw < 0)) {
+  if (
+    wasRaw !== null &&
+    (!Number.isFinite(wasRaw) || wasRaw < 0 || wasRaw > MAX_MONEY_NAIRA)
+  ) {
     return { ok: false, error: "Enter a valid slash price, or leave it blank." };
   }
   if (wasRaw !== null && wasRaw <= price) {
@@ -152,17 +177,18 @@ export async function saveProduct(
   }
   const wasPrice = wasRaw !== null ? Math.round(wasRaw) : null;
 
-  const stock = Math.max(0, Math.round(Number(input.stock)));
-  if (!Number.isFinite(stock)) {
-    return { ok: false, error: "Enter how many units remain in stock." };
+  const stockRaw = Number(input.stock);
+  if (!Number.isFinite(stockRaw) || stockRaw < 0 || stockRaw > MAX_STOCK) {
+    return { ok: false, error: "Enter a valid stock count." };
   }
+  const stock = Math.round(stockRaw);
 
   const slug = slugify(input.slug?.trim() || name);
   if (!slug) return { ok: false, error: "Enter a valid slug." };
 
   const image = input.image?.trim() ?? "";
-  if (!image) {
-    return { ok: false, error: "Upload a product image." };
+  if (!image || !isSafeImageSrc(image)) {
+    return { ok: false, error: "Upload a valid product image." };
   }
   const products = await readProducts();
   const id = input.id?.trim() || `prod_${Date.now().toString(36)}`;
@@ -222,7 +248,11 @@ export async function saveService(
   if (name.length < 2) return { ok: false, error: "Enter a service name." };
 
   const fromPrice = Number(input.fromPrice);
-  if (!Number.isFinite(fromPrice) || fromPrice < 0) {
+  if (
+    !Number.isFinite(fromPrice) ||
+    fromPrice < 0 ||
+    fromPrice > MAX_MONEY_NAIRA
+  ) {
     return { ok: false, error: "Enter a valid from-price." };
   }
 
@@ -232,7 +262,10 @@ export async function saveService(
     String(input.wasPrice).trim() === ""
       ? null
       : Number(input.wasPrice);
-  if (wasRaw !== null && (!Number.isFinite(wasRaw) || wasRaw < 0)) {
+  if (
+    wasRaw !== null &&
+    (!Number.isFinite(wasRaw) || wasRaw < 0 || wasRaw > MAX_MONEY_NAIRA)
+  ) {
     return { ok: false, error: "Enter a valid slash price, or leave it blank." };
   }
   if (wasRaw !== null && wasRaw <= fromPrice) {
@@ -249,7 +282,12 @@ export async function saveService(
     String(input.deposit).trim() === ""
       ? null
       : Number(input.deposit);
-  if (depositRaw !== null && (!Number.isFinite(depositRaw) || depositRaw < 0)) {
+  if (
+    depositRaw !== null &&
+    (!Number.isFinite(depositRaw) ||
+      depositRaw < 0 ||
+      depositRaw > MAX_MONEY_NAIRA)
+  ) {
     return { ok: false, error: "Enter a valid deposit, or leave it blank." };
   }
   const deposit =
@@ -266,8 +304,8 @@ export async function saveService(
   }
 
   const image = input.image?.trim() ?? "";
-  if (!image) {
-    return { ok: false, error: "Upload a service image." };
+  if (!image || !isSafeImageSrc(image)) {
+    return { ok: false, error: "Upload a valid service image." };
   }
 
   const service: StudioService = {
@@ -305,6 +343,10 @@ export async function setBookingStatus(
 ): Promise<ActionResult> {
   const denied = await requireAdmin();
   if (denied) return denied;
+
+  if (!VALID_BOOKING_STATUSES.has(status)) {
+    return { ok: false, error: "Invalid booking status." };
+  }
 
   const previous = await getBookingById(id);
   const updated = await updateBookingStatus(id, status);

@@ -1,4 +1,5 @@
-import { desc, eq } from "drizzle-orm";
+import { randomBytes } from "crypto";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { readFile, writeFile } from "fs/promises";
 import { getDb, isDatabaseConfigured } from "@/db";
 import { bookings as bookingsTable } from "@/db/schema";
@@ -84,7 +85,18 @@ export async function readBookingsForEmail(
 ): Promise<BookingRequest[]> {
   const normalized = email.trim().toLowerCase();
   if (!normalized) return [];
-  const all = await readBookings();
+
+  if (isDatabaseConfigured()) {
+    const db = getDb();
+    const rows = await db
+      .select()
+      .from(bookingsTable)
+      .where(sql`LOWER(TRIM(${bookingsTable.email})) = ${normalized}`)
+      .orderBy(desc(bookingsTable.createdAt));
+    return rows.map(rowToBooking);
+  }
+
+  const all = await readBookingsFile();
   return all.filter((b) => b.email.trim().toLowerCase() === normalized);
 }
 
@@ -113,7 +125,18 @@ export async function getBookingByDepositReference(
 ): Promise<BookingRequest | null> {
   const ref = reference.trim();
   if (!ref) return null;
-  const all = await readBookings();
+
+  if (isDatabaseConfigured()) {
+    const db = getDb();
+    const rows = await db
+      .select()
+      .from(bookingsTable)
+      .where(eq(bookingsTable.depositReference, ref))
+      .limit(1);
+    return rows[0] ? rowToBooking(rows[0]) : null;
+  }
+
+  const all = await readBookingsFile();
   return all.find((b) => b.depositReference === ref) ?? null;
 }
 
@@ -124,7 +147,7 @@ export async function appendBooking(
 ): Promise<BookingRequest> {
   const record: BookingRequest = {
     ...entry,
-    id: `bk_${Date.now().toString(36)}`,
+    id: `bk_${randomBytes(12).toString("hex")}`,
     depositAmount: entry.depositAmount ?? 0,
     depositPaid: entry.depositPaid ?? false,
     depositReference: entry.depositReference ?? null,
@@ -185,21 +208,53 @@ export async function setBookingDepositReference(
   return next;
 }
 
+/**
+ * Atomically marks a booking's deposit paid only when `amount >= depositAmount`
+ * and `currency === "NGN"`. Never overwrites the server-set `depositAmount`.
+ */
 export async function markBookingDepositPaid(input: {
   bookingId: string;
   reference: string;
   amount: number;
-}): Promise<BookingRequest | null> {
-  const booking = await getBookingById(input.bookingId);
-  if (!booking) return null;
-  if (booking.depositPaid) return booking;
+  currency?: string;
+}): Promise<{
+  ok: boolean;
+  transitioned: boolean;
+  booking: BookingRequest | null;
+  reason?: string;
+}> {
+  const currency = (input.currency ?? "NGN").trim().toUpperCase();
+  if (currency !== "NGN" || !Number.isFinite(input.amount)) {
+    return {
+      ok: false,
+      transitioned: false,
+      booking: null,
+      reason: "Invalid deposit payment currency or amount.",
+    };
+  }
 
-  const next: BookingRequest = {
-    ...booking,
-    depositPaid: true,
-    depositReference: input.reference,
-    depositAmount: input.amount || booking.depositAmount,
-  };
+  const booking = await getBookingById(input.bookingId);
+  if (!booking) {
+    return {
+      ok: false,
+      transitioned: false,
+      booking: null,
+      reason: "Booking not found.",
+    };
+  }
+
+  if (booking.depositAmount <= 0 || input.amount < booking.depositAmount) {
+    return {
+      ok: false,
+      transitioned: false,
+      booking,
+      reason: "Paid deposit is less than the required amount.",
+    };
+  }
+
+  if (booking.depositPaid) {
+    return { ok: true, transitioned: false, booking };
+  }
 
   if (isDatabaseConfigured()) {
     const db = getDb();
@@ -207,20 +262,41 @@ export async function markBookingDepositPaid(input: {
       .update(bookingsTable)
       .set({
         depositPaid: true,
-        depositReference: next.depositReference,
-        depositAmount: next.depositAmount,
+        depositReference: input.reference,
       })
-      .where(eq(bookingsTable.id, input.bookingId))
+      .where(
+        and(
+          eq(bookingsTable.id, input.bookingId),
+          eq(bookingsTable.depositPaid, false),
+        ),
+      )
       .returning();
-    return updated[0] ? rowToBooking(updated[0]) : null;
+
+    if (updated[0]) {
+      return { ok: true, transitioned: true, booking: rowToBooking(updated[0]) };
+    }
+    const refreshed = await getBookingById(input.bookingId);
+    return {
+      ok: Boolean(refreshed?.depositPaid),
+      transitioned: false,
+      booking: refreshed,
+    };
   }
 
   const bookings = await readBookingsFile();
   const index = bookings.findIndex((b) => b.id === input.bookingId);
-  if (index < 0) return null;
+  if (index < 0) return { ok: false, transitioned: false, booking: null };
+  if (bookings[index].depositPaid) {
+    return { ok: true, transitioned: false, booking: bookings[index] };
+  }
+  const next: BookingRequest = {
+    ...bookings[index],
+    depositPaid: true,
+    depositReference: input.reference,
+  };
   bookings[index] = next;
   await writeBookingsFile(bookings);
-  return next;
+  return { ok: true, transitioned: true, booking: next };
 }
 
 export async function updateBookingStatus(

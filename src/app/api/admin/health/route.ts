@@ -9,6 +9,7 @@ import { readOrders } from "@/lib/orders-store";
 import { readProducts } from "@/lib/products-store";
 import { readServices } from "@/lib/services-store";
 import { isStoreAdmin } from "@/lib/store-admin";
+import { isUpstashRateLimitEnabled } from "@/lib/rate-limit";
 import { getDb, isDatabaseConfigured } from "@/db";
 import { site } from "@/lib/site";
 
@@ -77,12 +78,13 @@ export async function GET() {
           detail: `Neon responded in ${Date.now() - started}ms`,
         });
       } catch (error) {
+        console.error("[health] DB ping failed:", error);
         checks.push({
           id: "db",
           label: "Database connection",
           group: "backend",
           ok: false,
-          detail: error instanceof Error ? error.message : "Query failed",
+          detail: "Database ping failed",
         });
       }
 
@@ -105,12 +107,13 @@ export async function GET() {
           detail: `${products.length} products · ${orders.length} orders · ${bookings.length} bookings · ${services.length} services · ${areas} Abuja areas · ${messages.length} messages`,
         });
       } catch (error) {
+        console.error("[health] shop data read failed:", error);
         checks.push({
           id: "shop-data",
           label: "Shop data readable",
           group: "backend",
           ok: false,
-          detail: error instanceof Error ? error.message : "Read failed",
+          detail: "Unable to read shop tables",
         });
       }
     }
@@ -189,6 +192,14 @@ export async function GET() {
         "NEXT_PUBLIC_SITE_URL",
         configured(process.env.NEXT_PUBLIC_SITE_URL),
         siteUrl(),
+      ],
+      [
+        "upstash",
+        "Upstash Redis",
+        isUpstashRateLimitEnabled(),
+        isUpstashRateLimitEnabled()
+          ? "Shared rate limits across instances"
+          : "Optional — connect via Storage, then vercel env pull",
       ],
     ];
 

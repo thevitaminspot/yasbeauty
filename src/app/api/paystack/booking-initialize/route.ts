@@ -1,4 +1,8 @@
+import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
+import { accountEmailsFromUser, emailMatchesAccount } from "@/lib/account";
+import { isAuthEnabled } from "@/lib/auth-config";
+import { verifyBookingToken } from "@/lib/booking-token";
 import {
   getBookingById,
   setBookingDepositReference,
@@ -9,10 +13,42 @@ import {
   paystackRequest,
   type PaystackInitializeResponse,
 } from "@/lib/paystack";
-import { enforceRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimitAsync } from "@/lib/rate-limit";
+import { isStoreAdmin } from "@/lib/store-admin";
+
+async function canInitializeBooking(
+  bookingId: string,
+  bookingEmail: string,
+  token: string | undefined,
+): Promise<boolean> {
+  if (verifyBookingToken(bookingId, token)) {
+    return true;
+  }
+
+  if (await isStoreAdmin()) {
+    return true;
+  }
+
+  if (isAuthEnabled()) {
+    try {
+      const { currentUser } = await import("@clerk/nextjs/server");
+      const user = await currentUser();
+      if (user) {
+        const emails = accountEmailsFromUser(user);
+        if (emailMatchesAccount(bookingEmail, emails)) {
+          return true;
+        }
+      }
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
+}
 
 export async function POST(request: Request) {
-  const limited = enforceRateLimit(request, "checkout");
+  const limited = await enforceRateLimitAsync(request, "checkout");
   if (limited) return limited;
 
   if (!isPaystackConfigured()) {
@@ -25,14 +61,21 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: { bookingId?: string };
+  let body: { bookingId?: string; bookingToken?: string };
   try {
-    body = (await request.json()) as { bookingId?: string };
+    body = (await request.json()) as {
+      bookingId?: string;
+      bookingToken?: string;
+    };
   } catch {
     return NextResponse.json({ error: "Invalid body" }, { status: 400 });
   }
 
-  const bookingId = body.bookingId?.trim() ?? "";
+  const bookingId =
+    typeof body.bookingId === "string" ? body.bookingId.trim() : "";
+  const bookingToken =
+    typeof body.bookingToken === "string" ? body.bookingToken.trim() : undefined;
+
   if (!bookingId) {
     return NextResponse.json({ error: "Missing booking." }, { status: 400 });
   }
@@ -41,6 +84,16 @@ export async function POST(request: Request) {
   if (!booking) {
     return NextResponse.json({ error: "Booking not found." }, { status: 404 });
   }
+
+  const authorized = await canInitializeBooking(
+    booking.id,
+    booking.email,
+    bookingToken,
+  );
+  if (!authorized) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  }
+
   if (booking.depositPaid) {
     return NextResponse.json(
       { error: "Deposit already paid for this booking." },
@@ -60,10 +113,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const reference =
-    booking.depositReference ||
-    `YBA-BK-${booking.id}-${Math.random().toString(36).slice(2, 7)}`;
-
+  // Always issue a fresh reference per attempt so retries after cancel succeed
+  const reference = `YBA-BK-${Date.now()}-${randomBytes(6).toString("hex")}`;
   await setBookingDepositReference(booking.id, reference);
 
   try {
@@ -92,7 +143,7 @@ export async function POST(request: Request) {
 
     if (!result.status || !result.data?.authorization_url) {
       return NextResponse.json(
-        { error: result.message ?? "Could not start deposit payment" },
+        { error: "Could not start deposit payment. Please try again." },
         { status: 502 },
       );
     }
@@ -104,8 +155,10 @@ export async function POST(request: Request) {
       amount: booking.depositAmount,
     });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Deposit initialization failed";
-    return NextResponse.json({ error: message }, { status: 502 });
+    console.error("[paystack] booking-initialize failed:", error);
+    return NextResponse.json(
+      { error: "Deposit initialization failed. Please try again." },
+      { status: 502 },
+    );
   }
 }

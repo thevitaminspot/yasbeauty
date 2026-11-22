@@ -10,13 +10,6 @@ export const site = {
     label: "Abuja, Nigeria",
     full: "Abuja studio · Nigeria",
   },
-  developer: {
-    name: "Adesanoye",
-    url: (process.env.NEXT_PUBLIC_DEVELOPER_URL ?? "https://studio.adesanoye.online").replace(
-      /\/$/,
-      "",
-    ),
-  },
 };
 
 export function whatsappHref(message: string, phone = site.whatsapp) {

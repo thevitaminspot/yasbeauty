@@ -1,6 +1,9 @@
 "use server";
 
+import { headers } from "next/headers";
+import { isValidEmail } from "@/lib/booking-token";
 import { appendMessage } from "@/lib/messages-store";
+import { enforceRateLimitFromHeadersAsync } from "@/lib/rate-limit";
 
 export async function submitContact(input: {
   name: string;
@@ -8,15 +11,24 @@ export async function submitContact(input: {
   phone?: string;
   message: string;
 }) {
-  const name = input.name?.trim() ?? "";
-  const email = input.email?.trim() ?? "";
-  const phone = input.phone?.trim() ?? "";
-  const message = input.message?.trim() ?? "";
+  const rate = await enforceRateLimitFromHeadersAsync(await headers(), "contact");
+  if (!rate.ok) return { error: rate.error };
+
+  const name =
+    typeof input.name === "string" ? input.name.trim().slice(0, 120) : "";
+  const email =
+    typeof input.email === "string" ? input.email.trim().slice(0, 254) : "";
+  const phone =
+    typeof input.phone === "string" ? input.phone.trim().slice(0, 40) : "";
+  const message =
+    typeof input.message === "string"
+      ? input.message.trim().slice(0, 4000)
+      : "";
 
   if (name.length < 2) {
     return { error: "Enter your name." };
   }
-  if (!email.includes("@")) {
+  if (!isValidEmail(email)) {
     return { error: "Enter a valid email." };
   }
   if (message.length < 12) {

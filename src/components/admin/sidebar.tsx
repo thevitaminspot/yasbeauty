@@ -3,7 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ComponentType, type SVGProps } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ComponentType,
+  type SVGProps,
+} from "react";
 
 type IconProps = SVGProps<SVGSVGElement>;
 
@@ -230,6 +236,30 @@ function NavItem({
   );
 }
 
+const settingsListeners = new Set<() => void>();
+
+function subscribeSettingsOpen(onChange: () => void) {
+  settingsListeners.add(onChange);
+  return () => {
+    settingsListeners.delete(onChange);
+  };
+}
+
+function getSettingsOpenSnapshot(): boolean | null {
+  try {
+    const stored = window.localStorage.getItem(SETTINGS_OPEN_KEY);
+    if (stored === "1") return true;
+    if (stored === "0") return false;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+function getSettingsOpenServer(): boolean | null {
+  return null;
+}
+
 function SidebarNav({
   pathname,
   onNavigate,
@@ -238,32 +268,21 @@ function SidebarNav({
   onNavigate?: () => void;
 }) {
   const onSettings = settingsRouteActive(pathname);
-  const [settingsOpen, setSettingsOpen] = useState(onSettings);
+  const storedOpen = useSyncExternalStore(
+    subscribeSettingsOpen,
+    getSettingsOpenSnapshot,
+    getSettingsOpenServer,
+  );
+  const settingsOpen = onSettings || storedOpen === true;
 
-  useEffect(() => {
-    if (onSettings) {
-      setSettingsOpen(true);
-      return;
-    }
+  function toggleSettings() {
+    const next = !settingsOpen;
     try {
-      const stored = window.localStorage.getItem(SETTINGS_OPEN_KEY);
-      if (stored === "1") setSettingsOpen(true);
-      if (stored === "0") setSettingsOpen(false);
+      window.localStorage.setItem(SETTINGS_OPEN_KEY, next ? "1" : "0");
     } catch {
       /* ignore */
     }
-  }, [onSettings]);
-
-  function toggleSettings() {
-    setSettingsOpen((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(SETTINGS_OPEN_KEY, next ? "1" : "0");
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
+    for (const listener of settingsListeners) listener();
   }
 
   return (

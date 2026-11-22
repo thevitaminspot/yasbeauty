@@ -19,17 +19,26 @@ export async function requireAccountUser(redirectPath: string) {
   return user;
 }
 
+type VerifiedEmailRecord = {
+  emailAddress: string;
+  verification?: { status?: string | null } | null;
+};
+
 export function accountEmailsFromUser(user: {
-  primaryEmailAddress?: { emailAddress: string } | null;
-  emailAddresses: { emailAddress: string }[];
+  primaryEmailAddress?: VerifiedEmailRecord | null;
+  emailAddresses: VerifiedEmailRecord[];
 }): string[] {
-  const emails = [
-    user.primaryEmailAddress?.emailAddress,
-    ...user.emailAddresses.map((e) => e.emailAddress),
-  ].filter((e): e is string => Boolean(e));
+  const candidates: VerifiedEmailRecord[] = [
+    ...(user.primaryEmailAddress ? [user.primaryEmailAddress] : []),
+    ...user.emailAddresses,
+  ];
+
+  const verified = candidates
+    .filter((entry) => entry.verification?.status === "verified")
+    .map((entry) => entry.emailAddress);
 
   const seen = new Set<string>();
-  return emails.filter((email) => {
+  return verified.filter((email) => {
     const key = email.trim().toLowerCase();
     if (!key || seen.has(key)) return false;
     seen.add(key);

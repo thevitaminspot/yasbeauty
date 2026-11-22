@@ -10,9 +10,9 @@ import {
 } from "@/components/admin/ui";
 import { readBookings } from "@/lib/bookings-store";
 import { formatNaira } from "@/lib/format";
-import { readMessages } from "@/lib/messages-store";
 import { readOrders } from "@/lib/orders-store";
 import { readProducts } from "@/lib/products-store";
+import { requireAdminPage } from "@/lib/store-admin";
 
 export const metadata = { title: "Today" };
 export const instant = false;
@@ -32,10 +32,10 @@ function when(iso: string) {
 }
 
 export default async function AdminTodayPage() {
-  const [orders, bookings, messages, products] = await Promise.all([
+  await requireAdminPage();
+  const [orders, bookings, products] = await Promise.all([
     readOrders(),
     readBookings(),
-    readMessages(),
     readProducts(),
   ]);
 

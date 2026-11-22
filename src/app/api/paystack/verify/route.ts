@@ -6,10 +6,10 @@ import {
   paystackRequest,
   type PaystackVerifyResponse,
 } from "@/lib/paystack";
-import { enforceRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimitAsync } from "@/lib/rate-limit";
 
 export async function GET(request: Request) {
-  const limited = enforceRateLimit(request, "verify");
+  const limited = await enforceRateLimitAsync(request, "verify");
   if (limited) return limited;
 
   if (!isPaystackConfigured()) {
@@ -20,8 +20,8 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const reference = searchParams.get("reference");
-  if (!reference) {
+  const reference = searchParams.get("reference")?.trim() ?? "";
+  if (!reference || reference.length > 128) {
     return NextResponse.json({ error: "Missing reference" }, { status: 400 });
   }
 
@@ -32,34 +32,53 @@ export async function GET(request: Request) {
 
     if (!result.status || !result.data) {
       return NextResponse.json(
-        { error: result.message ?? "Verification failed" },
+        { error: "Payment verification failed." },
         { status: 400 },
       );
     }
 
     const meta = (result.data.metadata ?? {}) as Record<string, unknown>;
     const kind = String(meta.kind ?? "");
+    const payStatus = result.data.status;
 
-    if (result.data.status === "success") {
+    if (payStatus === "success") {
       if (kind === "booking_deposit") {
-        await fulfillBookingDeposit({
+        const fulfilled = await fulfillBookingDeposit({
           reference: result.data.reference,
           amount: result.data.amount,
+          currency: result.data.currency,
           metadata: meta,
         });
+        if (!fulfilled.ok) {
+          return NextResponse.json(
+            {
+              status: "failed",
+              reference: result.data.reference,
+              error: fulfilled.reason ?? "Deposit verification failed.",
+            },
+            { status: 400 },
+          );
+        }
       } else {
-        await fulfillPaidPaystackOrder({
+        const fulfilled = await fulfillPaidPaystackOrder({
           reference: result.data.reference,
           status: result.data.status,
           amount: result.data.amount,
           currency: result.data.currency,
           email: result.data.customer.email,
-          metadata: meta,
         });
+        if (!fulfilled.ok) {
+          return NextResponse.json(
+            {
+              status: "failed",
+              reference: result.data.reference,
+              error: fulfilled.reason ?? "Order verification failed.",
+            },
+            { status: 400 },
+          );
+        }
       }
     }
-
-    const payStatus = result.data.status;
 
     return NextResponse.json({
       status: payStatus,
@@ -83,8 +102,10 @@ export async function GET(request: Request) {
         : {}),
     });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Verification failed";
-    return NextResponse.json({ error: message }, { status: 502 });
+    console.error("[paystack] verify failed:", error);
+    return NextResponse.json(
+      { error: "Verification failed. Please try again." },
+      { status: 502 },
+    );
   }
 }
