@@ -5,7 +5,7 @@ import {
   fulfillmentLabel,
   type FulfillmentStatus,
 } from "@/lib/delivery-types";
-import { site } from "@/lib/site";
+import { getCanonicalSiteUrl, site } from "@/lib/site";
 import type { BookingRequest } from "@/lib/bookings-store";
 import type { StoredOrder } from "@/lib/orders-store";
 
@@ -185,19 +185,9 @@ function escapeHtml(value: string) {
     .replaceAll("'", "&#39;");
 }
 
-/** Public site URL for email links/images — never localhost (clients can't load it). */
+/** Public site URL for email links/images — never localhost or *.vercel.app. */
 function emailSiteUrl() {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, "");
-  if (
-    configured &&
-    /^https:\/\//i.test(configured) &&
-    !/localhost|127\.0\.0\.1/i.test(configured)
-  ) {
-    return configured;
-  }
-  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL?.replace(/\/$/, "");
-  if (vercel) return `https://${vercel.replace(/^https?:\/\//, "")}`;
-  return "https://www.yasbeautyallure.com";
+  return getCanonicalSiteUrl();
 }
 
 function logoUrl() {
