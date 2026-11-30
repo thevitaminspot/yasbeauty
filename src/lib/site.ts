@@ -19,9 +19,29 @@ export const site = {
   },
 };
 
+export const CANONICAL_SITE_URL = "https://www.yasbeautyallure.com";
+
+function isPublicCustomOrigin(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host.endsWith(".vercel.app")
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function getCanonicalSiteUrl(): string {
   const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, "");
-  if (configured && /^https?:\/\//i.test(configured)) {
+  if (configured && isPublicCustomOrigin(configured)) {
     return configured;
   }
   const prodHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim().replace(
@@ -29,13 +49,12 @@ export function getCanonicalSiteUrl(): string {
     "",
   );
   if (prodHost) {
-    return `https://${prodHost.replace(/^https?:\/\//i, "")}`;
+    const candidate = `https://${prodHost.replace(/^https?:\/\//i, "")}`;
+    if (isPublicCustomOrigin(candidate)) {
+      return candidate;
+    }
   }
-  const previewHost = process.env.VERCEL_URL?.trim().replace(/\/$/, "");
-  if (previewHost) {
-    return `https://${previewHost.replace(/^https?:\/\//i, "")}`;
-  }
-  return "https://www.yasbeautyallure.com";
+  return CANONICAL_SITE_URL;
 }
 
 export function absoluteUrl(path: string): string {

@@ -98,7 +98,7 @@ body {
 @keyframes nav-drawer-in {
   from {
     opacity: 0;
-    transform: translateY(0.5rem);
+    transform: translateY(-0.65rem);
   }
   to {
     opacity: 1;
@@ -166,8 +166,8 @@ body {
   animation: modal-rise 0.3s var(--ease-out-expo) both;
 }
 
-.nav-mobile-drawer {
-  animation: nav-drawer-in 0.28s var(--ease-out-expo) both;
+.nav-mobile-sheet {
+  animation: nav-drawer-in 0.24s var(--ease-out-expo) both;
 }
 
 /* Native date fields overflow on small screens without these */
@@ -253,7 +253,8 @@ input[type="datetime-local"] {
   .hero-copy > *,
   .animate-backdrop-in,
   .animate-modal-in,
-  .nav-mobile-drawer {
+  .nav-mobile-drawer,
+  .nav-mobile-sheet {
     animation: none;
     transition: none;
   }

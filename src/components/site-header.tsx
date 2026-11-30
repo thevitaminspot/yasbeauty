@@ -7,12 +7,14 @@ import { AccountMenu } from "@/components/account-menu";
 import { Logo } from "@/components/logo";
 import { SiteSearch } from "@/components/site-search";
 import { useCart } from "@/context/cart-context";
+import { site, whatsappHref } from "@/lib/site";
 import { ui } from "@/lib/ui";
 
 const NAV_LINKS = [
   {
     href: "/shop",
     label: "Shop",
+    hint: "Nano pigments, kits & aftercare",
     matches: (p: string) =>
       p.startsWith("/shop") ||
       p.startsWith("/collections") ||
@@ -21,16 +23,19 @@ const NAV_LINKS = [
   {
     href: "/services",
     label: "Services",
+    hint: "Nano brows, lip blush & training",
     matches: (p: string) => p.startsWith("/services"),
   },
   {
     href: "/book",
     label: "Book",
+    hint: "Reserve your Maitama chair",
     matches: (p: string) => p.startsWith("/book"),
   },
   {
     href: "/contact",
     label: "Contact",
+    hint: "Quito 8, Maitama · WhatsApp",
     matches: (p: string) => p.startsWith("/contact"),
   },
 ] as const;
@@ -42,7 +47,7 @@ export function SiteHeader() {
   const [openPath, setOpenPath] = useState<string | null>(null);
   const mobileOpen = openPath === pathname;
   const menuId = useId();
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -58,181 +63,231 @@ export function SiteHeader() {
     if (!mobileOpen) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    closeRef.current?.focus();
+    drawerRef.current?.focus({ preventScroll: true });
     return () => {
       document.body.style.overflow = previous;
     };
   }, [mobileOpen]);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-line bg-white/95 text-ink backdrop-blur-md">
-      <div className="mx-auto flex h-[var(--header-h)] max-w-[1340px] items-center justify-between gap-3 px-4 sm:gap-5 sm:px-6 lg:px-10">
-        {/* Left: Brand mark */}
-        <Logo className="shrink-0" variant="default" />
+    <>
+      <header
+        className={`sticky top-0 border-b border-line text-ink transition-colors duration-200 ${
+          mobileOpen
+            ? "z-[60] bg-white"
+            : "z-50 bg-white/95 backdrop-blur-md"
+        }`}
+      >
+        <div className="mx-auto flex h-[var(--header-h)] max-w-[1340px] items-center justify-between gap-3 px-4 sm:gap-5 sm:px-6 lg:px-10">
+          {/* Left: Brand mark */}
+          <Logo className="shrink-0" variant="default" />
 
-        {/* Center: 4 direct single-click links */}
-        <nav className="hidden items-center gap-8 lg:flex" aria-label="Main">
-          {NAV_LINKS.map((link) => {
-            const active = link.matches(pathname);
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={`text-[13px] tracking-[-0.005em] transition-colors ${
-                  active
-                    ? "font-semibold text-ink"
-                    : "font-medium text-neutral-500 hover:text-ink"
-                }`}
-              >
-                {link.label}
-              </Link>
-            );
-          })}
-        </nav>
+          {/* Center: 4 direct single-click links */}
+          <nav className="hidden items-center gap-8 lg:flex" aria-label="Main">
+            {NAV_LINKS.map((link) => {
+              const active = link.matches(pathname);
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`text-[13px] tracking-[-0.005em] transition-colors ${
+                    active
+                      ? "font-semibold text-ink"
+                      : "font-medium text-neutral-500 hover:text-ink"
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
+          </nav>
 
-        {/* Right: Quiet search + Bag + Hairline Divider + Sign In Pill */}
-        <div className="nav-actions shrink-0">
-          <SiteSearch
-            tone="light"
-            className="mr-1 hidden w-44 lg:block xl:w-52"
-          />
-
-          <Link
-            href="/search"
-            className="nav-icon text-ink transition hover:bg-paper-2 lg:hidden"
-            aria-label="Search"
-          >
-            <SearchIcon />
-          </Link>
-
-          <Link
-            href="/cart"
-            className="nav-icon relative text-ink transition hover:bg-paper-2"
-            aria-label={bagCount > 0 ? `Bag, ${bagCount} items` : "Bag"}
-          >
-            <BagIcon />
-            {bagCount > 0 ? (
-              <span className="nav-bag-badge">
-                {bagCount > 99 ? "99+" : bagCount}
-              </span>
-            ) : null}
-          </Link>
-
-          <span
-            className="mx-1.5 hidden h-5 w-px bg-line sm:inline-block"
-            aria-hidden
-          />
-
-          <div className="hidden sm:block">
-            <AccountMenu />
-          </div>
-
-          <button
-            type="button"
-            className="nav-menu-toggle ml-1 text-ink transition hover:bg-paper-2 lg:hidden"
-            aria-expanded={mobileOpen}
-            aria-controls={menuId}
-            aria-label={mobileOpen ? "Close menu" : "Open menu"}
-            onClick={() =>
-              setOpenPath((curr) => (curr === pathname ? null : pathname))
-            }
-          >
-            {mobileOpen ? <CloseIcon /> : <MenuIcon />}
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile Drawer — Crisp Uncluttered White */}
-      {mobileOpen ? (
-        <div
-          id={menuId}
-          className="nav-mobile-drawer fixed inset-0 z-[60] flex flex-col bg-white text-ink lg:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Menu"
-        >
-          <div className="flex h-[var(--header-h)] shrink-0 items-center justify-between gap-3 border-b border-line px-4 sm:px-6">
-            <Logo variant="default" />
-            <button
-              ref={closeRef}
-              type="button"
-              className="nav-icon text-ink transition hover:bg-paper-2"
-              aria-label="Close menu"
-              onClick={() => setOpenPath(null)}
-            >
-              <CloseIcon />
-            </button>
-          </div>
-
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-8 pt-6 sm:px-8">
+          {/* Right: Quiet search + Bag + Hairline Divider + Sign In Pill */}
+          <div className="nav-actions shrink-0">
             <SiteSearch
               tone="light"
-              compact
-              onNavigate={() => setOpenPath(null)}
+              className="mr-1 hidden w-44 lg:block xl:w-52"
             />
 
-            <nav className="mt-8" aria-label="Mobile">
-              <ul className="flex flex-col divide-y divide-line">
-                {NAV_LINKS.map((link) => {
-                  const active = link.matches(pathname);
-                  return (
-                    <li key={link.href}>
-                      <Link
-                        href={link.href}
-                        onClick={() => setOpenPath(null)}
-                        className={`flex items-center justify-between py-4 text-2xl font-semibold tracking-tight transition ${
-                          active ? "text-ink" : "text-neutral-500 hover:text-ink"
-                        }`}
-                      >
-                        <span>{link.label}</span>
-                        <span className="text-base text-neutral-400">→</span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
+            <Link
+              href="/search"
+              onClick={() => setOpenPath(null)}
+              className="nav-icon text-ink transition hover:bg-paper-2 lg:hidden"
+              aria-label="Search"
+            >
+              <SearchIcon />
+            </Link>
 
-              <div className="mt-8 flex flex-wrap items-center gap-2.5 border-t border-line pt-6">
+            <Link
+              href="/cart"
+              onClick={() => setOpenPath(null)}
+              className="nav-icon relative text-ink transition hover:bg-paper-2"
+              aria-label={bagCount > 0 ? `Bag, ${bagCount} items` : "Bag"}
+            >
+              <BagIcon />
+              {bagCount > 0 ? (
+                <span className="nav-bag-badge">
+                  {bagCount > 99 ? "99+" : bagCount}
+                </span>
+              ) : null}
+            </Link>
+
+            <span
+              className="mx-1.5 hidden h-5 w-px bg-line sm:inline-block"
+              aria-hidden
+            />
+
+            <div className="hidden sm:block">
+              <AccountMenu />
+            </div>
+
+            <button
+              type="button"
+              className="nav-menu-toggle ml-1 text-ink transition hover:bg-paper-2 lg:hidden"
+              aria-expanded={mobileOpen}
+              aria-controls={menuId}
+              aria-label={mobileOpen ? "Close menu" : "Open menu"}
+              onClick={() =>
+                setOpenPath((curr) => (curr === pathname ? null : pathname))
+              }
+            >
+              {mobileOpen ? <CloseIcon /> : <MenuIcon />}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Dropdown Sheet — Rendered outside <header> so backdrop-blur never traps position:fixed */}
+      {mobileOpen ? (
+        <div
+          className="nav-mobile-drawer fixed inset-x-0 bottom-0 top-[var(--header-h)] z-50 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+        >
+          {/* Dimmed backdrop — tap outside to close */}
+          <button
+            type="button"
+            aria-label="Close menu"
+            onClick={() => setOpenPath(null)}
+            className="animate-backdrop-in absolute inset-0 bg-ink/35 backdrop-blur-[2px]"
+          />
+
+          {/* Crisp drop-down sheet anchored directly under header */}
+          <div
+            id={menuId}
+            ref={drawerRef}
+            tabIndex={-1}
+            className="nav-mobile-sheet relative max-h-full overflow-y-auto overscroll-contain rounded-b-3xl border-b border-line bg-white shadow-2xl shadow-black/15 outline-none"
+          >
+            <div className="px-5 pb-6 pt-3 sm:px-7">
+              <nav aria-label="Mobile">
+                <ul className="divide-y divide-line">
+                  {NAV_LINKS.map((link) => {
+                    const active = link.matches(pathname);
+                    return (
+                      <li key={link.href}>
+                        <Link
+                          href={link.href}
+                          onClick={() => setOpenPath(null)}
+                          className="group flex items-center justify-between gap-4 py-3.5 transition"
+                        >
+                          <div className="min-w-0">
+                            <span className="flex items-center gap-2">
+                              <span
+                                className={`font-sans text-lg tracking-[-0.02em] ${
+                                  active
+                                    ? "font-semibold text-ink"
+                                    : "font-medium text-neutral-700 group-hover:text-ink"
+                                }`}
+                              >
+                                {link.label}
+                              </span>
+                              {active ? (
+                                <span
+                                  className="size-1.5 rounded-full bg-ink"
+                                  aria-hidden
+                                />
+                              ) : null}
+                            </span>
+                            <span className="mt-0.5 block text-xs text-muted">
+                              {link.hint}
+                            </span>
+                          </div>
+                          <span
+                            className="shrink-0 text-sm text-neutral-400 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-ink"
+                            aria-hidden
+                          >
+                            →
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </nav>
+
+              {/* Account & quick shortcuts */}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-line pt-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href="/account/bookings"
+                    onClick={() => setOpenPath(null)}
+                    className="inline-flex h-10 items-center rounded-full border border-line bg-paper-2 px-4 text-xs font-medium text-ink transition hover:border-ink"
+                  >
+                    My bookings
+                  </Link>
+                  <Link
+                    href="/account/orders"
+                    onClick={() => setOpenPath(null)}
+                    className="inline-flex h-10 items-center rounded-full border border-line bg-paper-2 px-4 text-xs font-medium text-ink transition hover:border-ink"
+                  >
+                    My orders
+                  </Link>
+                </div>
+                <div className="sm:hidden">
+                  <AccountMenu />
+                </div>
+              </div>
+
+              {/* Primary booking CTA */}
+              <div className="mt-5">
                 <Link
-                  href="/sign-in"
+                  href="/book"
                   onClick={() => setOpenPath(null)}
-                  className="rounded-full border border-neutral-300 px-4 py-2 text-xs font-medium text-ink"
+                  className={`${ui.btnPrimary} group w-full`}
                 >
-                  Sign in
-                </Link>
-                <Link
-                  href="/account/orders"
-                  onClick={() => setOpenPath(null)}
-                  className="rounded-full border border-line px-4 py-2 text-xs font-medium text-neutral-600"
-                >
-                  Orders
-                </Link>
-                <Link
-                  href="/account/bookings"
-                  onClick={() => setOpenPath(null)}
-                  className="rounded-full border border-line px-4 py-2 text-xs font-medium text-neutral-600"
-                >
-                  Bookings
+                  <span>Book an appointment</span>
+                  <span className={ui.ctaArrowCircle} aria-hidden>
+                    →
+                  </span>
                 </Link>
               </div>
-            </nav>
-          </div>
 
-          <div className="shrink-0 border-t border-line bg-white px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-8">
-            <Link
-              href="/book"
-              onClick={() => setOpenPath(null)}
-              className={`${ui.btnPrimary} group w-full`}
-            >
-              <span>Book studio</span>
-              <span className={ui.ctaArrowCircle} aria-hidden>
-                →
-              </span>
-            </Link>
+              {/* Quiet studio footer */}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pb-[env(safe-area-inset-bottom)] text-xs text-muted">
+                <a
+                  href={site.address.mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="transition hover:text-ink"
+                >
+                  {site.address.label} ↗
+                </a>
+                <a
+                  href={whatsappHref("Hi Yas Beauty Allure.")}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-ink transition hover:opacity-70"
+                >
+                  WhatsApp ↗
+                </a>
+              </div>
+            </div>
           </div>
         </div>
       ) : null}
-    </header>
+    </>
   );
 }
 

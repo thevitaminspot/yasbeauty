@@ -1,3 +1,5 @@
+import { getCanonicalSiteUrl } from "@/lib/site";
+
 const PAYSTACK_BASE = "https://api.paystack.co";
 
 function readEnv(name: string): string {
@@ -102,6 +104,9 @@ export function nairaToKobo(amount: number): number {
 }
 
 export function getSiteUrl(): string {
+  if (process.env.VERCEL_ENV === "production") {
+    return getCanonicalSiteUrl();
+  }
   if (process.env.NEXT_PUBLIC_SITE_URL) {
     return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
   }
