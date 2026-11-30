@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ServicePrice } from "@/components/service-price";
 import { Reveal } from "@/components/ui/reveal";
 import type { StudioService } from "@/lib/services";
+import { site } from "@/lib/site";
 import { ui } from "@/lib/ui";
 
 export function HomeStudio({ services }: { services: StudioService[] }) {
@@ -13,7 +14,20 @@ export function HomeStudio({ services }: { services: StudioService[] }) {
     <section id="studio" className={ui.sectionPad}>
       <div className={ui.sectionShell}>
         <Reveal className="flex flex-wrap items-end justify-between gap-4">
-          <h2 className={ui.sectionTitle}>Abuja Studio</h2>
+          <div>
+            <h2 className={ui.sectionTitle}>Abuja Studio</h2>
+            <p className="mt-2 text-sm text-muted">
+              <a
+                href={site.address.mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 transition hover:text-ink"
+              >
+                <span>{site.address.label}</span>
+                <span aria-hidden>↗</span>
+              </a>
+            </p>
+          </div>
 
           <Link
             href="/services"

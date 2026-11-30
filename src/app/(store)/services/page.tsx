@@ -66,10 +66,18 @@ export default async function ServicesPage() {
                 <div>
                   <dt className={ui.eyebrowPlain}>Studio</dt>
                   <dd className="mt-2 text-sm font-medium text-ink">
-                    {site.address.full}
+                    {site.address.label}
                   </dd>
                   <p className="mt-1 text-xs leading-relaxed text-muted">
-                    Private appointments ·{" "}
+                    <a
+                      href={site.address.mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline decoration-neutral-300 underline-offset-4 transition hover:text-ink hover:decoration-ink"
+                    >
+                      Directions ↗
+                    </a>{" "}
+                    ·{" "}
                     <a
                       href={`mailto:${site.email}`}
                       className="underline decoration-neutral-300 underline-offset-4 transition hover:text-ink hover:decoration-ink"

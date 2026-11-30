@@ -8,8 +8,14 @@ export const site = {
   instagramHandle: "@yasbeautyallure",
   instagram: "https://instagram.com/yasbeautyallure",
   address: {
-    label: "Abuja, Nigeria",
-    full: "Abuja studio · Nigeria",
+    street: "Quito 8, Maitama",
+    city: "Abuja",
+    region: "FCT",
+    country: "Nigeria",
+    label: "Quito 8, Maitama, Abuja",
+    full: "Quito 8, Maitama, Abuja, Nigeria",
+    mapsUrl:
+      "https://www.google.com/maps/search/?api=1&query=Quito+8%2C+Maitama%2C+Abuja%2C+Nigeria",
   },
 };
 
