@@ -16,7 +16,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const onHelp = pathname === "/admin/help";
 
   return (
-    <div className="min-h-screen bg-neutral-50 md:flex">
+    <div className="min-h-screen bg-paper-2 md:flex">
       <AdminSidebar
         mobileOpen={mobile.open}
         onMobileClose={mobile.closeMenu}
@@ -29,12 +29,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           pageLabel={page?.label}
         />
 
-        <div className="hidden items-center justify-between gap-4 border-b border-neutral-200 bg-white/80 px-10 py-3.5 backdrop-blur-sm md:flex">
+        <div className="hidden items-center justify-between gap-4 border-b border-line bg-white/90 px-8 py-3.5 backdrop-blur-md md:flex lg:px-10">
           {page ? (
-            <p className="text-[10px] uppercase tracking-[0.18em] text-neutral-400">
-              {page.group}
+            <p className="text-xs text-muted">
+              <span>{page.group}</span>
               <span className="mx-2 text-neutral-300">/</span>
-              <span className="text-neutral-600">{page.label}</span>
+              <span className="font-medium text-ink">{page.label}</span>
             </p>
           ) : (
             <span />
@@ -42,14 +42,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           {!onHelp ? (
             <Link
               href="/admin/help"
-              className="inline-flex items-center gap-2 border border-neutral-300 bg-white px-3 py-1.5 text-[11px] uppercase tracking-[0.14em] text-neutral-700 transition hover:border-black hover:text-black"
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3.5 py-1.5 text-xs font-medium text-neutral-700 transition hover:border-ink hover:text-ink"
             >
               Help
             </Link>
           ) : null}
         </div>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 md:px-8 md:py-10">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 md:px-8 md:py-10 lg:px-10">
           {children}
         </main>
       </div>

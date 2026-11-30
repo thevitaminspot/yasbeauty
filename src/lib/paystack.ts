@@ -62,11 +62,26 @@ export type PaystackVerifyResponse = {
   };
 };
 
+export function isSafePaystackUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.protocol === "https:" &&
+      (parsed.hostname === "paystack.com" ||
+        parsed.hostname.endsWith(".paystack.com"))
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function paystackRequest<T>(
   path: string,
   init?: RequestInit,
 ): Promise<T> {
   const res = await fetch(`${PAYSTACK_BASE}${path}`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
     ...init,
     headers: {
       Authorization: `Bearer ${getPaystackSecretKey()}`,

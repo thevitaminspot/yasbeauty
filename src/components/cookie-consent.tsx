@@ -5,9 +5,8 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { Analytics } from "@vercel/analytics/next";
@@ -25,18 +24,33 @@ type ConsentContextValue = {
 
 const ConsentContext = createContext<ConsentContextValue | null>(null);
 
-export function CookieConsentProvider({ children }: { children: ReactNode }) {
-  const [consent, setConsentState] = useState<ConsentChoice | null>(null);
-  const [ready, setReady] = useState(false);
+const consentListeners = new Set<() => void>();
 
-  useEffect(() => {
-    setConsentState(readConsentFromDocument());
-    setReady(true);
-  }, []);
+function subscribeConsent(callback: () => void) {
+  consentListeners.add(callback);
+  return () => {
+    consentListeners.delete(callback);
+  };
+}
+
+function notifyConsentChange() {
+  for (const listener of consentListeners) {
+    listener();
+  }
+}
+
+export function CookieConsentProvider({ children }: { children: ReactNode }) {
+  const snapshot = useSyncExternalStore<ConsentChoice | null | undefined>(
+    subscribeConsent,
+    readConsentFromDocument,
+    () => undefined,
+  );
+  const ready = snapshot !== undefined;
+  const consent = snapshot ?? null;
 
   const setConsent = useCallback((choice: ConsentChoice) => {
     writeConsentCookie(choice);
-    setConsentState(choice);
+    notifyConsentChange();
   }, []);
 
   const value = useMemo(() => ({ consent, setConsent }), [consent, setConsent]);
@@ -50,42 +64,46 @@ export function CookieConsentProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function CookieBanner({ onChoose }: { onChoose: (choice: ConsentChoice) => void }) {
+function CookieBanner({
+  onChoose,
+}: {
+  onChoose: (choice: ConsentChoice) => void;
+}) {
   return (
     <div
-      className="fixed inset-x-0 bottom-0 z-[60] border-t border-neutral-200 bg-white/95 p-4 shadow-[0_-12px_40px_rgba(0,0,0,0.08)] backdrop-blur-md sm:p-5"
+      className="fixed inset-x-4 bottom-4 z-[60] mx-auto max-w-4xl rounded-2xl border border-line bg-white/95 p-4 shadow-2xl shadow-black/10 backdrop-blur-md sm:inset-x-6 sm:bottom-6 sm:p-5"
       role="dialog"
       aria-labelledby="cookie-banner-title"
       aria-describedby="cookie-banner-desc"
     >
-      <div className="mx-auto flex max-w-7xl flex-col gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
-        <div className="min-w-0 text-sm leading-relaxed text-neutral-600">
-          <p id="cookie-banner-title" className="font-medium text-black">
-            Cookies on this site
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+        <div className="min-w-0 text-xs leading-relaxed text-neutral-600 sm:text-sm">
+          <p id="cookie-banner-title" className="font-semibold text-ink">
+            Cookies &amp; privacy
           </p>
           <p id="cookie-banner-desc" className="mt-1">
             Essential cookies keep sign-in, bag, and checkout working. Optional
-            analytics help us see how the shop is used.{" "}
+            analytics help us improve the storefront.{" "}
             <Link
               href="/privacy"
-              className="text-black underline decoration-neutral-300 underline-offset-2 hover:decoration-black"
+              className="font-medium text-ink underline decoration-neutral-300 underline-offset-4 hover:decoration-ink"
             >
-              Privacy & cookies
+              Privacy policy
             </Link>
           </p>
         </div>
-        <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex shrink-0 flex-wrap gap-2">
           <button
             type="button"
             onClick={() => onChoose("essential")}
-            className="border border-neutral-300 px-5 py-3 text-[11px] font-medium uppercase tracking-[0.16em] text-neutral-800 transition hover:border-black hover:text-black"
+            className="rounded-full border border-neutral-300 bg-white px-4 py-2.5 text-xs font-medium text-ink transition hover:border-ink"
           >
             Essential only
           </button>
           <button
             type="button"
             onClick={() => onChoose("all")}
-            className="border border-black bg-black px-5 py-3 text-[11px] font-medium uppercase tracking-[0.16em] text-white transition hover:bg-white hover:text-black"
+            className="rounded-full border border-ink bg-ink px-5 py-2.5 text-xs font-medium text-paper transition hover:bg-neutral-800"
           >
             Accept all
           </button>
@@ -98,7 +116,9 @@ function CookieBanner({ onChoose }: { onChoose: (choice: ConsentChoice) => void 
 export function useCookieConsent() {
   const ctx = useContext(ConsentContext);
   if (!ctx) {
-    throw new Error("useCookieConsent must be used within CookieConsentProvider");
+    throw new Error(
+      "useCookieConsent must be used within CookieConsentProvider",
+    );
   }
   return ctx;
 }

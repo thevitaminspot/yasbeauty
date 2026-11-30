@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ProductCard } from "@/components/product-card";
 import { categories } from "@/lib/categories";
-import type { Product } from "@/lib/product-types";
+import type { Product, ProductCategory } from "@/lib/product-types";
 import { ui } from "@/lib/ui";
 
 type Props = {
@@ -13,6 +14,20 @@ type Props = {
 };
 
 type SortKey = "featured" | "name" | "price-asc" | "price-desc";
+
+const categoryTabLabels: Record<ProductCategory, string> = {
+  "lip-pigments": "Lip Pigments",
+  "brow-pigments": "Brow & Liner",
+  aftercare: "Aftercare",
+  kits: "Kits & Tools",
+};
+
+const searchPlaceholders: Record<string, string> = {
+  "lip-pigments": "Search lip shades…",
+  "brow-pigments": "Search brow & liner shades…",
+  aftercare: "Search aftercare…",
+  kits: "Search kits & tools…",
+};
 
 function matchesQuery(product: Product, q: string) {
   if (!q) return true;
@@ -54,16 +69,18 @@ function sortProducts(list: Product[], sort: SortKey) {
   }
 }
 
-const searchPlaceholders: Record<string, string> = {
-  "lip-pigments": "Search lip shades…",
-  "brow-pigments": "Search brow & liner shades…",
-  aftercare: "Search aftercare…",
-  kits: "Search kits & tools…",
-};
-
 export function ShopCatalog({ products, category }: Props) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("featured");
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const p of products) {
+      counts[p.category] = (counts[p.category] ?? 0) + 1;
+    }
+    return counts;
+  }, [products]);
 
   const filtered = useMemo(() => {
     const byCategory = category
@@ -77,34 +94,71 @@ export function ShopCatalog({ products, category }: Props) {
     (category && searchPlaceholders[category]) ||
     "Search pigments, kits, aftercare…";
 
+  const hasActiveFilters = Boolean(
+    category || query.trim() || sort !== "featured",
+  );
+
+  function handleReset() {
+    setQuery("");
+    setSort("featured");
+    if (category) {
+      router.push("/shop");
+    }
+  }
+
   return (
     <>
-      <div className="sticky top-[var(--header-h)] z-20 -mx-4 mt-8 border-b border-line bg-paper/95 px-4 backdrop-blur-md sm:-mx-5 sm:mt-10 sm:px-5 md:-mx-8 md:px-8">
-        <div className="flex flex-col gap-4 py-4 sm:gap-5 sm:py-5">
-          <nav className="flex flex-wrap gap-2" aria-label="Filter by category">
+      <div className="sticky top-[var(--header-h)] z-20 -mx-4 mt-8 border-y border-line bg-paper/95 px-4 py-3.5 backdrop-blur-md sm:-mx-6 sm:mt-10 sm:px-6 lg:-mx-10 lg:px-10">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+          {/* Horizontal scrollable full-pill category tabs */}
+          <nav
+            className="no-scrollbar flex items-center gap-2 overflow-x-auto py-0.5"
+            aria-label="Filter by category"
+          >
             <Link
               href="/shop"
-              className={`${ui.chip} ${!category ? ui.chipActive : ui.chipIdle}`}
+              className={`${ui.chip} shrink-0 gap-2 ${
+                !category ? ui.chipActive : ui.chipIdle
+              }`}
             >
-              All
-            </Link>
-            {categories.map((cat) => (
-              <Link
-                key={cat.slug}
-                href={`/shop?category=${cat.slug}`}
-                className={`${ui.chip} ${
-                  category === cat.slug ? ui.chipActive : ui.chipIdle
+              <span>All</span>
+              <span
+                className={`text-[11px] tabular-nums ${
+                  !category ? "text-white/70" : "text-muted"
                 }`}
               >
-                {cat.name}
-              </Link>
-            ))}
+                {products.length}
+              </span>
+            </Link>
+            {categories.map((cat) => {
+              const active = category === cat.slug;
+              const count = categoryCounts[cat.slug] ?? 0;
+              return (
+                <Link
+                  key={cat.slug}
+                  href={`/shop?category=${cat.slug}`}
+                  className={`${ui.chip} shrink-0 gap-2 ${
+                    active ? ui.chipActive : ui.chipIdle
+                  }`}
+                >
+                  <span>{categoryTabLabels[cat.slug] ?? cat.name}</span>
+                  <span
+                    className={`text-[11px] tabular-nums ${
+                      active ? "text-white/70" : "text-muted"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </Link>
+              );
+            })}
           </nav>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <label className="relative block min-w-0 flex-1 sm:max-w-md">
+          {/* Rounded-full search input + sort selector */}
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-2.5 lg:shrink-0">
+            <label className="relative block min-w-0 flex-1 sm:w-60 lg:w-64">
               <span className="sr-only">Search shop</span>
-              <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center text-neutral-400">
+              <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-muted">
                 <SearchIcon />
               </span>
               <input
@@ -113,46 +167,82 @@ export function ShopCatalog({ products, category }: Props) {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={placeholder}
                 autoComplete="off"
-                className="w-full border-0 border-b border-neutral-300 bg-transparent py-2.5 pl-7 pr-2 text-base font-normal normal-case tracking-normal text-black outline-none placeholder:text-neutral-400 focus:border-black sm:text-sm [&::-webkit-search-cancel-button]:appearance-none"
+                className="min-h-10 w-full rounded-full border border-line bg-paper-2 py-2 pl-9 pr-8 text-base font-normal text-ink outline-none transition placeholder:text-neutral-400 focus:border-ink focus:bg-white sm:text-xs"
               />
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear search"
+                  className="absolute inset-y-0 right-2 flex items-center px-1.5 text-muted transition hover:text-ink"
+                >
+                  <ClearIcon />
+                </button>
+              ) : null}
             </label>
 
-            <div className="flex items-center justify-between gap-4 sm:justify-end">
-              <p className={`${ui.eyebrow} tabular-nums`}>
-                {filtered.length} item{filtered.length === 1 ? "" : "s"}
-              </p>
-              <label className="flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.18em] text-neutral-500">
-                <span className="sr-only sm:not-sr-only">Sort</span>
-                <select
-                  value={sort}
-                  onChange={(e) => setSort(e.target.value as SortKey)}
-                  className="min-h-10 border border-neutral-300 bg-white px-3 py-2 text-base font-normal normal-case tracking-normal text-black outline-none focus:border-black sm:text-sm"
-                >
-                  <option value="featured">Featured</option>
-                  <option value="name">Name</option>
-                  <option value="price-asc">Price · low</option>
-                  <option value="price-desc">Price · high</option>
-                </select>
-              </label>
-            </div>
+            <label className="flex shrink-0 items-center gap-2">
+              <span className="sr-only">Sort products</span>
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as SortKey)}
+                className="min-h-10 w-full rounded-full border border-line bg-white px-4 py-2 text-base font-medium text-ink outline-none transition hover:border-ink focus:border-ink sm:w-auto sm:text-xs"
+              >
+                <option value="featured">Featured</option>
+                <option value="name">Name A–Z</option>
+                <option value="price-asc">Price: Low to High</option>
+                <option value="price-desc">Price: High to Low</option>
+              </select>
+            </label>
           </div>
         </div>
       </div>
 
-      {filtered.length === 0 ? (
-        <p className="mt-14 text-sm text-neutral-600">
-          No products match
-          {query.trim() ? ` “${query.trim()}”` : ""}.{" "}
+      {/* Subtle catalog count row */}
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+        <p className="tabular-nums">
+          Showing <span className="font-medium text-ink">{filtered.length}</span>{" "}
+          product{filtered.length === 1 ? "" : "s"}
+          {query.trim() ? (
+            <>
+              {" "}
+              for <span className="font-medium text-ink">“{query.trim()}”</span>
+            </>
+          ) : null}
+        </p>
+        {hasActiveFilters ? (
           <button
             type="button"
-            className="underline underline-offset-4"
-            onClick={() => setQuery("")}
+            onClick={handleReset}
+            className="font-medium text-ink underline-offset-4 transition hover:underline"
           >
-            Clear search
+            Reset filters
           </button>
-        </p>
+        ) : null}
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="mt-10 rounded-3xl bg-paper-2 px-6 py-16 text-center">
+          <p className="font-sans text-xl font-semibold tracking-[-0.02em] text-ink">
+            No products found
+            {query.trim() ? ` for “${query.trim()}”` : " in this view"}.
+          </p>
+          <p className="mx-auto mt-2 max-w-md text-sm text-neutral-600">
+            Try a different shade name, category, or clear your current filters
+            to view the full catalog.
+          </p>
+          <div className="mt-7 flex justify-center">
+            <button
+              type="button"
+              onClick={handleReset}
+              className={ui.btnPrimary}
+            >
+              Reset filters
+            </button>
+          </div>
+        </div>
       ) : (
-        <div className="mt-8 grid grid-cols-2 gap-x-3 gap-y-8 sm:mt-10 sm:gap-x-6 sm:gap-y-10 md:grid-cols-3 xl:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:mt-8 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-4 lg:gap-x-7">
           {filtered.map((product, index) => (
             <ProductCard
               key={product.id}
@@ -170,14 +260,29 @@ function SearchIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="size-4"
+      className="size-3.5"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth="1.9"
       aria-hidden
     >
       <circle cx="11" cy="11" r="6.5" />
-      <path d="M16.5 16.5 20 20" strokeLinecap="square" />
+      <path d="M16.5 16.5 20 20" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function ClearIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className="size-3.5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      aria-hidden
+    >
+      <path d="M4.5 4.5 11.5 11.5M11.5 4.5 4.5 11.5" strokeLinecap="round" />
     </svg>
   );
 }

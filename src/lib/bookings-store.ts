@@ -68,16 +68,27 @@ async function writeBookingsFile(bookings: BookingRequest[]): Promise<void> {
   await writeFile(bookingsFilePath, JSON.stringify(bookings, null, 2));
 }
 
-export async function readBookings(): Promise<BookingRequest[]> {
+export function isBookingPaid(
+  booking: Pick<BookingRequest, "depositPaid">,
+): boolean {
+  return booking.depositPaid === true;
+}
+
+/** Reads deposit-paid bookings only (used by admin views, stats, and customers). */
+export async function readBookings(limit = 500): Promise<BookingRequest[]> {
+  const safeLimit = Math.max(1, Math.min(1000, Math.floor(limit)));
   if (isDatabaseConfigured()) {
     const db = getDb();
     const rows = await db
       .select()
       .from(bookingsTable)
-      .orderBy(desc(bookingsTable.createdAt));
+      .where(eq(bookingsTable.depositPaid, true))
+      .orderBy(desc(bookingsTable.createdAt))
+      .limit(safeLimit);
     return rows.map(rowToBooking);
   }
-  return readBookingsFile();
+  const all = await readBookingsFile();
+  return all.filter((b) => isBookingPaid(b)).slice(0, safeLimit);
 }
 
 export async function readBookingsForEmail(
@@ -92,7 +103,8 @@ export async function readBookingsForEmail(
       .select()
       .from(bookingsTable)
       .where(sql`LOWER(TRIM(${bookingsTable.email})) = ${normalized}`)
-      .orderBy(desc(bookingsTable.createdAt));
+      .orderBy(desc(bookingsTable.createdAt))
+      .limit(200);
     return rows.map(rowToBooking);
   }
 
@@ -210,7 +222,9 @@ export async function setBookingDepositReference(
 
 /**
  * Atomically marks a booking's deposit paid only when `amount >= depositAmount`
- * and `currency === "NGN"`. Never overwrites the server-set `depositAmount`.
+ * and `currency === "NGN"`. Resets `status` to `"pending"` so previously
+ * auto-cancelled unpaid drafts enter admin review once paid. Never overwrites
+ * the server-set `depositAmount`.
  */
 export async function markBookingDepositPaid(input: {
   bookingId: string;
@@ -263,6 +277,7 @@ export async function markBookingDepositPaid(input: {
       .set({
         depositPaid: true,
         depositReference: input.reference,
+        status: "pending",
       })
       .where(
         and(
@@ -293,10 +308,48 @@ export async function markBookingDepositPaid(input: {
     ...bookings[index],
     depositPaid: true,
     depositReference: input.reference,
+    status: "pending",
   };
   bookings[index] = next;
   await writeBookingsFile(bookings);
   return { ok: true, transitioned: true, booking: next };
+}
+
+/**
+ * Atomically cancels a booking ONLY if its deposit has not been paid.
+ * Returns the updated booking, or `null` if missing or already paid.
+ */
+export async function cancelUnpaidBooking(
+  id: string,
+): Promise<BookingRequest | null> {
+  const bookingId = id.trim();
+  if (!bookingId) return null;
+
+  if (isDatabaseConfigured()) {
+    const db = getDb();
+    const updated = await db
+      .update(bookingsTable)
+      .set({ status: "cancelled" })
+      .where(
+        and(
+          eq(bookingsTable.id, bookingId),
+          eq(bookingsTable.depositPaid, false),
+        ),
+      )
+      .returning();
+    return updated[0] ? rowToBooking(updated[0]) : null;
+  }
+
+  const bookings = await readBookingsFile();
+  const index = bookings.findIndex((b) => b.id === bookingId);
+  if (index < 0 || bookings[index].depositPaid) return null;
+  const next: BookingRequest = {
+    ...bookings[index],
+    status: "cancelled",
+  };
+  bookings[index] = next;
+  await writeBookingsFile(bookings);
+  return next;
 }
 
 export async function updateBookingStatus(

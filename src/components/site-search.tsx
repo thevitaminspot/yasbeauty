@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { searchSite, type SearchHit } from "@/lib/search-index";
 
 export function SiteSearch({
@@ -15,6 +15,7 @@ export function SiteSearch({
   onNavigate?: () => void;
   tone?: "light" | "dark";
   autoFocus?: boolean;
+  compact?: boolean;
 }) {
   const dark = tone === "dark";
   const router = useRouter();
@@ -23,8 +24,8 @@ export function SiteSearch({
   const rootRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
-  const [hits, setHits] = useState<SearchHit[]>([]);
   const [corpus, setCorpus] = useState<SearchHit[]>([]);
+  const hits = useMemo(() => searchSite(query, 6, corpus), [query, corpus]);
 
   useEffect(() => {
     let cancelled = false;
@@ -38,10 +39,6 @@ export function SiteSearch({
       cancelled = true;
     };
   }, []);
-
-  useEffect(() => {
-    setHits(searchSite(query, 8, corpus));
-  }, [query, corpus]);
 
   useEffect(() => {
     function onDoc(e: MouseEvent) {
@@ -61,33 +58,43 @@ export function SiteSearch({
     router.push(`/search?q=${encodeURIComponent(q)}`);
   }
 
+  const showResults = open && query.trim().length > 0;
+
   return (
     <div ref={rootRef} className={`relative ${className}`}>
       <label className="sr-only" htmlFor={inputId}>
-        Search
+        Search catalog and services
       </label>
+
       <div
-        className={`flex items-center border focus-within:border-white ${
+        className={`flex h-10 items-center gap-2 rounded-full border px-3.5 transition-colors duration-200 ${
           dark
-            ? "border-white/25 bg-black text-white"
-            : "border-neutral-300 bg-white focus-within:border-black"
+            ? "border-white/20 bg-white/10 text-white focus-within:border-white/50"
+            : "border-line bg-paper-2/70 text-ink focus-within:border-ink focus-within:bg-white"
         }`}
       >
+        <span
+          className="pointer-events-none shrink-0 text-neutral-400"
+          aria-hidden
+        >
+          <SearchIcon />
+        </span>
+
         <input
           id={inputId}
           type="search"
           value={query}
-          placeholder="Search pigments, services…"
+          placeholder="Search…"
           autoComplete="off"
           autoFocus={autoFocus}
           role="combobox"
-          aria-expanded={open && (hits.length > 0 || query.length > 0)}
+          aria-expanded={showResults}
           aria-controls={listId}
           aria-autocomplete="list"
-          className={`w-full min-w-0 bg-transparent px-3 py-3 text-base outline-none sm:py-2 sm:text-sm ${
+          className={`w-full min-w-0 bg-transparent text-[13px] outline-none ${
             dark
-              ? "text-white placeholder:text-neutral-500"
-              : "placeholder:text-neutral-400"
+              ? "text-white placeholder:text-neutral-400"
+              : "text-ink placeholder:text-neutral-500"
           }`}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -105,50 +112,53 @@ export function SiteSearch({
             }
           }}
         />
-        <button
-          type="button"
-          aria-label="Search"
-          className={`icon-hit inline-flex shrink-0 border-l transition ${
-            dark
-              ? "border-white/25 text-neutral-300 hover:bg-white hover:text-black"
-              : "border-neutral-300 text-neutral-600 hover:bg-black hover:text-white"
-          }`}
-          onClick={goSearchPage}
-        >
-          <SearchIcon />
-        </button>
+
+        {query ? (
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            aria-label="Clear search"
+            className="shrink-0 text-xs text-neutral-400 transition hover:text-ink"
+          >
+            ✕
+          </button>
+        ) : null}
       </div>
 
-      {open && query.trim() ? (
+      {showResults ? (
         <div
           id={listId}
           role="listbox"
-          className="absolute left-0 right-0 top-full z-50 mt-1 max-h-80 overflow-auto border border-neutral-200 bg-white shadow-sm"
+          className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-line bg-white shadow-lg shadow-black/6"
         >
           {hits.length === 0 ? (
-            <p className="px-4 py-3 text-sm text-neutral-500">No matches</p>
+            <p className="px-4 py-4 text-xs text-muted">
+              No matches for &ldquo;{query.trim()}&rdquo;
+            </p>
           ) : (
-            <ul>
+            <ul className="divide-y divide-line p-1.5">
               {hits.map((hit) => (
                 <li key={`${hit.type}-${hit.id}`}>
                   <Link
                     href={hit.href}
                     role="option"
-                    className="block px-4 py-3 transition hover:bg-neutral-50"
+                    className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition hover:bg-paper-2"
                     onClick={() => {
                       setOpen(false);
                       setQuery("");
                       onNavigate?.();
                     }}
                   >
-                    <span className="text-[10px] uppercase tracking-[0.2em] text-neutral-400">
+                    <div className="min-w-0">
+                      <span className="block truncate text-[13px] font-medium text-ink">
+                        {hit.title}
+                      </span>
+                      <span className="block truncate text-[11px] text-muted">
+                        {hit.subtitle}
+                      </span>
+                    </div>
+                    <span className="shrink-0 text-[10px] uppercase tracking-wider text-neutral-400">
                       {hit.type}
-                    </span>
-                    <span className="mt-0.5 block text-sm font-medium text-black">
-                      {hit.title}
-                    </span>
-                    <span className="mt-0.5 block truncate text-xs text-neutral-500">
-                      {hit.subtitle}
                     </span>
                   </Link>
                 </li>
@@ -157,10 +167,11 @@ export function SiteSearch({
           )}
           <button
             type="button"
-            className="w-full border-t border-neutral-200 px-4 py-2.5 text-left text-xs uppercase tracking-[0.2em] text-neutral-600 transition hover:bg-neutral-50 hover:text-black"
+            className="flex w-full items-center justify-between border-t border-line px-4 py-2.5 text-xs font-medium text-ink transition hover:bg-paper-2"
             onClick={goSearchPage}
           >
-            View all results
+            <span>All results</span>
+            <span aria-hidden>→</span>
           </button>
         </div>
       ) : null}
@@ -174,7 +185,8 @@ function SearchIcon() {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.6"
+      strokeWidth="1.75"
+      className="size-3.5"
       aria-hidden
     >
       <circle cx="11" cy="11" r="6.5" />

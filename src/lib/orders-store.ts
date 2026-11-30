@@ -1,4 +1,4 @@
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { readFile, writeFile } from "fs/promises";
 import { getDb, isDatabaseConfigured } from "@/db";
 import { orders as ordersTable } from "@/db/schema";
@@ -73,20 +73,27 @@ async function readOrdersFile(): Promise<StoredOrder[]> {
   }
 }
 
-/** Reads confirmed/paid orders (excludes uncompleted pending checkouts). */
-export async function readOrders(): Promise<StoredOrder[]> {
+const PAID_ORDER_STATUSES = ["success", "paid"] as const;
+
+export function isOrderPaid(order: Pick<StoredOrder, "status">): boolean {
+  return order.status === "success" || order.status === "paid";
+}
+
+/** Reads confirmed/paid orders only (strict paid allowlist). */
+export async function readOrders(limit = 500): Promise<StoredOrder[]> {
+  const safeLimit = Math.max(1, Math.min(1000, Math.floor(limit)));
   if (isDatabaseConfigured()) {
     const db = getDb();
     const rows = await db
       .select()
       .from(ordersTable)
-      .where(ne(ordersTable.status, "pending"))
+      .where(inArray(ordersTable.status, [...PAID_ORDER_STATUSES]))
       .orderBy(desc(ordersTable.createdAt))
-      .limit(500);
+      .limit(safeLimit);
     return rows.map(rowToOrder);
   }
   const all = await readOrdersFile();
-  return all.filter((o) => o.status !== "pending");
+  return all.filter((o) => isOrderPaid(o)).slice(0, safeLimit);
 }
 
 export async function readOrdersForEmail(email: string): Promise<StoredOrder[]> {
@@ -100,18 +107,19 @@ export async function readOrdersForEmail(email: string): Promise<StoredOrder[]> 
       .from(ordersTable)
       .where(
         and(
-          ne(ordersTable.status, "pending"),
+          inArray(ordersTable.status, [...PAID_ORDER_STATUSES]),
           sql`LOWER(TRIM(${ordersTable.email})) = ${normalized}`,
         ),
       )
-      .orderBy(desc(ordersTable.createdAt));
+      .orderBy(desc(ordersTable.createdAt))
+      .limit(200);
     return rows.map(rowToOrder);
   }
 
   const all = await readOrdersFile();
   return all.filter(
     (o) =>
-      o.status !== "pending" && o.email.trim().toLowerCase() === normalized,
+      isOrderPaid(o) && o.email.trim().toLowerCase() === normalized,
   );
 }
 
@@ -233,7 +241,7 @@ export async function confirmPendingOrder(input: {
     };
   }
 
-  if (existing.status !== "pending") {
+  if (isOrderPaid(existing)) {
     return { ok: true, transitioned: false, order: existing };
   }
 
@@ -259,7 +267,7 @@ export async function confirmPendingOrder(input: {
     }
     const refreshed = await getOrderByReference(ref);
     return {
-      ok: Boolean(refreshed && refreshed.status === "success"),
+      ok: Boolean(refreshed && isOrderPaid(refreshed)),
       transitioned: false,
       order: refreshed,
     };
@@ -270,8 +278,16 @@ export async function confirmPendingOrder(input: {
   if (index < 0) {
     return { ok: false, transitioned: false, order: null };
   }
-  if (orders[index].status !== "pending") {
+  if (isOrderPaid(orders[index])) {
     return { ok: true, transitioned: false, order: orders[index] };
+  }
+  if (orders[index].status !== "pending") {
+    return {
+      ok: false,
+      transitioned: false,
+      order: orders[index],
+      reason: "Order is not pending payment.",
+    };
   }
   const confirmed: StoredOrder = {
     ...orders[index],

@@ -12,6 +12,7 @@ import { ui } from "@/lib/ui";
 export const metadata = {
   title: "My bookings",
   description: "Your Yas Beauty Allure studio booking requests.",
+  robots: { index: false, follow: false },
 };
 
 async function BookingsBody() {
@@ -35,21 +36,38 @@ async function BookingsBody() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Account"
-        title="My bookings"
-        lede="Each studio request is listed separately. Open one for schedule and status."
-      />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <PageHeader
+          eyebrow="Account"
+          title="My bookings"
+          titleMuted={
+            bookings.length > 0 ? `(${bookings.length})` : undefined
+          }
+          lede="Each studio request is listed separately. Open one for schedule, deposit, and confirmation status."
+        />
+        <Link href="/account/orders" className={ui.btnGhost}>
+          View shop orders →
+        </Link>
+      </div>
 
       {bookings.length === 0 ? (
-        <div className={`${ui.panel} mt-12`}>
-          <p className="text-sm text-neutral-600">No bookings yet.</p>
-          <Link href="/book" className={`${ui.btnSecondary} mt-6`}>
-            Book a chair
+        <div className="mt-10 rounded-3xl bg-paper-2 p-8 text-center sm:p-12">
+          <p className="font-sans text-lg font-semibold text-ink">
+            No bookings yet
+          </p>
+          <p className="mt-2 text-sm text-muted">
+            Reserve a chair for nano brows, lip blush, eyeliner, or artist
+            training.
+          </p>
+          <Link href="/book" className={`${ui.btnPrimary} group mt-6`}>
+            <span>Book a chair</span>
+            <span className={ui.ctaArrowCircle} aria-hidden>
+              →
+            </span>
           </Link>
         </div>
       ) : (
-        <div className="mt-12 space-y-5">
+        <div className="mt-10 space-y-4">
           {bookings.map((booking) => (
             <BookingSummaryCard key={booking.id} booking={booking} />
           ))}
@@ -61,14 +79,19 @@ async function BookingsBody() {
 
 export default function AccountBookingsPage() {
   return (
-    <div className={ui.pageShell}>
-      <Suspense
-        fallback={
-          <div className="h-40 animate-pulse border border-neutral-200 bg-neutral-50" />
-        }
-      >
-        <BookingsBody />
-      </Suspense>
+    <div className="bg-paper">
+      <div className={ui.pageShell}>
+        <Suspense
+          fallback={
+            <div className="space-y-4">
+              <div className="h-10 w-48 animate-pulse rounded-full bg-paper-2" />
+              <div className="h-40 animate-pulse rounded-2xl bg-paper-2" />
+            </div>
+          }
+        >
+          <BookingsBody />
+        </Suspense>
+      </div>
     </div>
   );
 }

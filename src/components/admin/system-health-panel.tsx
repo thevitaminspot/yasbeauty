@@ -108,6 +108,48 @@ export function SystemHealthPanel() {
   }
 
   const groups: Array<CheckResult["group"]> = ["frontend", "backend", "config"];
+  const groupLabels: Record<CheckResult["group"], string> = {
+    frontend: "Frontend",
+    backend: "Backend",
+    config: "Configuration",
+  };
+
+  type CheckBadgeState = "pass" | "fail" | "info";
+
+  function badgeStateFor(item: CheckResult): CheckBadgeState {
+    if (item.id.endsWith("-loading") || item.id.endsWith("-empty")) {
+      return "info";
+    }
+    if (item.ok) return "pass";
+    if (item.detail.toLowerCase().startsWith("optional")) {
+      return "info";
+    }
+    return "fail";
+  }
+
+  function badgeClass(state: CheckBadgeState) {
+    const base =
+      "inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium";
+    switch (state) {
+      case "pass":
+        return `${base} border-emerald-200 bg-emerald-50 text-emerald-800`;
+      case "info":
+        return `${base} border-line bg-paper-2 text-neutral-600`;
+      case "fail":
+        return `${base} border-red-200 bg-red-50 text-red-700`;
+    }
+  }
+
+  function badgeLabel(state: CheckBadgeState) {
+    switch (state) {
+      case "pass":
+        return "Pass";
+      case "info":
+        return "Info";
+      case "fail":
+        return "Fail";
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -130,81 +172,111 @@ export function SystemHealthPanel() {
         </button>
         {data ? (
           <span
-            className={`border px-3 py-1 text-xs font-medium ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
               data.ok
                 ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                 : "border-amber-200 bg-amber-50 text-amber-900"
             }`}
           >
+            <span
+              aria-hidden="true"
+              className={`h-1.5 w-1.5 rounded-full ${
+                data.ok ? "bg-emerald-600" : "bg-amber-600"
+              }`}
+            />
             {data.ok ? "All clear" : "Needs attention"}
           </span>
         ) : null}
       </div>
 
       {error ? (
-        <p className="border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
           {error}
-        </p>
+        </div>
       ) : null}
       {notice ? (
-        <p className="border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+        >
           {notice}
-        </p>
+        </div>
       ) : null}
 
-      {groups.map((group) => {
-        const items = data?.checks.filter((item) => item.group === group) || [];
-        return (
-          <section key={group}>
-            <h3 className="text-[10px] font-medium uppercase tracking-[0.22em] text-neutral-500">
-              {group}
-            </h3>
-            <ul className="mt-3 divide-y divide-neutral-100 border border-neutral-200 bg-white">
-              {(items.length
-                ? items
-                : loading
-                  ? [
-                      {
-                        id: `${group}-loading`,
-                        label: "Checking…",
-                        group,
-                        ok: true,
-                        detail: "",
-                      },
-                    ]
-                  : [
-                      {
-                        id: `${group}-empty`,
-                        label: "No checks yet",
-                        group,
-                        ok: false,
-                        detail: "Run tests",
-                      },
-                    ]
-              ).map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-start justify-between gap-4 px-4 py-3"
-                >
-                  <div>
-                    <p className="text-sm text-black">{item.label}</p>
-                    {item.detail ? (
-                      <p className="mt-1 text-xs text-neutral-500">{item.detail}</p>
-                    ) : null}
-                  </div>
-                  <span
-                    className={`shrink-0 text-xs font-medium ${
-                      item.ok ? "text-emerald-700" : "text-amber-800"
-                    }`}
-                  >
-                    {item.ok ? "Pass" : "Fail"}
+      <div className="space-y-4">
+        {groups.map((group) => {
+          const items =
+            data?.checks.filter((item) => item.group === group) || [];
+          const passed = items.filter((item) => item.ok).length;
+          const rows: CheckResult[] = items.length
+            ? items
+            : loading
+              ? [
+                  {
+                    id: `${group}-loading`,
+                    label: "Checking…",
+                    group,
+                    ok: true,
+                    detail: "",
+                  },
+                ]
+              : [
+                  {
+                    id: `${group}-empty`,
+                    label: "No checks yet",
+                    group,
+                    ok: false,
+                    detail: "Run tests",
+                  },
+                ];
+
+          return (
+            <section
+              key={group}
+              className="overflow-hidden rounded-2xl border border-line bg-white"
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-line bg-paper-2/60 px-5 py-3">
+                <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+                  {groupLabels[group]}
+                </h3>
+                {items.length > 0 ? (
+                  <span className="text-xs font-medium tabular-nums text-muted">
+                    {passed}/{items.length} passing
                   </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+                ) : null}
+              </div>
+              <ul className="divide-y divide-line/70">
+                {rows.map((item) => {
+                  const state = badgeStateFor(item);
+                  return (
+                    <li
+                      key={item.id}
+                      className="flex items-start justify-between gap-4 px-5 py-3.5 transition hover:bg-paper-2/40"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-ink">
+                          {item.label}
+                        </p>
+                        {item.detail ? (
+                          <p className="mt-1 text-xs leading-relaxed text-muted">
+                            {item.detail}
+                          </p>
+                        ) : null}
+                      </div>
+                      <span className={badgeClass(state)}>
+                        {badgeLabel(state)}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }

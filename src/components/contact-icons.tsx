@@ -4,12 +4,19 @@ type Tone = "onDark" | "onLight";
 
 const tones = {
   onDark: {
-    link: "border-white/25 text-neutral-300 hover:border-white hover:bg-white hover:text-black",
-    label: "text-neutral-500",
+    iconBtn:
+      "border-white/20 bg-white/5 text-neutral-200 hover:border-white hover:bg-white hover:text-ink",
+    card: "border-white/15 bg-white/5 text-paper hover:border-white hover:bg-white hover:text-ink",
+    cardIcon: "bg-white/10 text-paper group-hover:bg-ink/10 group-hover:text-ink",
+    cardMeta: "text-neutral-400 group-hover:text-neutral-600",
   },
   onLight: {
-    link: "border-neutral-300 text-neutral-700 hover:border-black hover:bg-black hover:text-white",
-    label: "text-neutral-500",
+    iconBtn:
+      "border-line-strong bg-white text-neutral-700 hover:border-ink hover:bg-ink hover:text-paper",
+    card: "border-line bg-white text-ink hover:border-ink hover:bg-ink hover:text-paper",
+    cardIcon:
+      "bg-paper-2 text-ink group-hover:bg-white/15 group-hover:text-paper",
+    cardMeta: "text-muted group-hover:text-neutral-300",
   },
 } as const;
 
@@ -93,7 +100,7 @@ const channels = [
   },
 ] as const;
 
-/** Compact square icon row — footer / dense surfaces */
+/** Compact circular icon row — footer / dense surfaces */
 export function ContactIconRow({
   tone = "onDark",
   includeCall = false,
@@ -116,7 +123,7 @@ export function ContactIconRow({
             rel={external ? "noopener noreferrer" : undefined}
             aria-label={label}
             title={label}
-            className={`inline-flex size-11 items-center justify-center border transition ${t.link}`}
+            className={`inline-flex size-10 items-center justify-center rounded-full border transition-all duration-200 ${t.iconBtn}`}
           >
             <Icon className="size-[1.05rem]" />
           </a>
@@ -126,7 +133,7 @@ export function ContactIconRow({
   );
 }
 
-/** Larger labeled channel tiles — contact page / home band */
+/** Larger labeled channel cards — contact page / home band */
 export function ContactChannelGrid({
   tone = "onLight",
   includeCall = true,
@@ -141,7 +148,7 @@ export function ContactChannelGrid({
 
   return (
     <ul
-      className={`grid grid-cols-2 gap-3 sm:grid-cols-4 ${className}`.trim()}
+      className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${className}`.trim()}
     >
       {items.map(({ key, label, href, external, Icon }) => (
         <li key={key}>
@@ -149,21 +156,19 @@ export function ContactChannelGrid({
             href={href}
             target={external ? "_blank" : undefined}
             rel={external ? "noopener noreferrer" : undefined}
-            className={`group flex h-full flex-col items-start gap-4 border p-4 transition sm:p-5 ${t.link}`}
+            className={`group flex h-full flex-col items-start justify-between gap-4 rounded-2xl border p-4 transition-all duration-200 sm:p-5 ${t.card}`}
           >
-            <span className="inline-flex size-9 items-center justify-center border border-current/20 transition group-hover:border-current/40">
+            <span
+              className={`inline-flex size-10 items-center justify-center rounded-full transition-colors duration-200 ${t.cardIcon}`}
+            >
               <Icon className="size-4" />
             </span>
-            <span>
-              <span className="block text-[10px] font-medium uppercase tracking-[0.22em]">
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold tracking-[-0.01em]">
                 {label}
               </span>
               <span
-                className={`mt-1.5 block break-all text-xs leading-snug transition ${
-                  tone === "onDark"
-                    ? "text-neutral-400 group-hover:text-neutral-600"
-                    : "text-neutral-500 group-hover:text-white/70"
-                }`}
+                className={`mt-1 block break-all text-xs leading-snug transition-colors duration-200 ${t.cardMeta}`}
               >
                 {key === "whatsapp" || key === "call"
                   ? site.phone

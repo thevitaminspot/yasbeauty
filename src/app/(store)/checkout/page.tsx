@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -95,22 +96,34 @@ export default function CheckoutPage() {
 
   if (!ready) {
     return (
-      <div className={`${ui.pageShell}`} aria-busy>
-        <div className="h-10 w-40 animate-pulse bg-neutral-100" />
-        <div className="mt-12 h-64 animate-pulse bg-neutral-100" />
+      <div className={ui.pageShell} aria-busy>
+        <div className="h-10 w-44 animate-pulse rounded-full bg-paper-2" />
+        <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+          <div className="h-80 animate-pulse rounded-3xl bg-paper-2" />
+          <div className="h-80 animate-pulse rounded-3xl bg-paper-2" />
+        </div>
       </div>
     );
   }
 
   if (lines.length === 0) {
     return (
-      <div className={`${ui.pageShellNarrow}`}>
-        <p className="text-sm text-neutral-600">
-          Add items to your bag before checkout.
-        </p>
-        <Link href="/shop" className={`${ui.btnGhost} mt-6`}>
-          Go to shop
-        </Link>
+      <div className={ui.pageShellNarrow}>
+        <div className="mx-auto max-w-lg rounded-3xl bg-paper-2 px-6 py-12 text-center sm:px-10 sm:py-16">
+          <p className={ui.eyebrow}>Checkout</p>
+          <h1 className="mt-4 font-sans text-3xl font-semibold tracking-[-0.03em] text-ink">
+            Nothing to check out yet.
+          </h1>
+          <p className="mt-3 text-sm text-neutral-600">
+            Add pigments, aftercare, or kits to your bag before checking out.
+          </p>
+          <Link href="/shop" className={`${ui.btnPrimary} group mt-8`}>
+            <span>Go to shop</span>
+            <span className={ui.ctaArrowCircle} aria-hidden>
+              →
+            </span>
+          </Link>
+        </div>
       </div>
     );
   }
@@ -255,296 +268,385 @@ export default function CheckoutPage() {
     ) : null;
 
   return (
-    <div className={`${ui.pageShell}`}>
-      {overlay}
+    <div className="bg-paper">
+      <div className={ui.pageShell}>
+        {overlay}
 
-      <PageHeader
-        title="Checkout"
-        lede="Choose delivery, then pay securely with Paystack."
-      />
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <PageHeader
+            eyebrow="Checkout"
+            title="Complete"
+            titleMuted="your order."
+            lede="Enter your delivery details, select your zone, and pay securely with Paystack."
+          />
+          <Link href="/cart" className={ui.btnGhost}>
+            ← Back to bag
+          </Link>
+        </div>
 
-      <form
-        id="checkout-form"
-        className="mt-8 grid min-w-0 gap-8 sm:mt-12 sm:gap-12 lg:grid-cols-2"
-        aria-busy={busy}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void startPaystack(e.currentTarget);
-        }}
-      >
-        <fieldset
-          disabled={busy}
-          className="order-2 min-w-0 space-y-5 border-0 p-0 disabled:opacity-60 lg:order-1"
+        <form
+          id="checkout-form"
+          className="mt-10 grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-10"
+          aria-busy={busy}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void startPaystack(e.currentTarget);
+          }}
         >
-          <label className={`${ui.fieldLabel}`} htmlFor="name">
-            Full name
-            <input
-              id="name"
-              name="name"
-              required
-              autoComplete="name"
-              className={`${ui.fieldInput}`}
-            />
-          </label>
-          <label className={`${ui.fieldLabel}`} htmlFor="email">
-            Email
-            <input
-              id="email"
-              name="email"
-              type="email"
-              required
-              autoComplete="email"
-              className={`${ui.fieldInput}`}
-            />
-          </label>
-          <label className={`${ui.fieldLabel}`} htmlFor="phone">
-            Phone
-            <input
-              id="phone"
-              name="phone"
-              required
-              type="tel"
-              autoComplete="tel"
-              className={`${ui.fieldInput}`}
-            />
-          </label>
-          <label className={`${ui.fieldLabel}`} htmlFor="city">
-            City
-            <input
-              id="city"
-              name="city"
-              required
-              autoComplete="address-level2"
-              defaultValue="Abuja"
-              className={`${ui.fieldInput}`}
-            />
-          </label>
-          <label className={`${ui.fieldLabel}`} htmlFor="address">
-            Delivery address
-            <textarea
-              id="address"
-              name="address"
-              required
-              rows={3}
-              autoComplete="street-address"
-              className={`${ui.fieldInput}`}
-            />
-          </label>
-
-          <div className="space-y-3 border-t border-neutral-200 pt-6">
-            <p className={`${ui.fieldLabel}`}>Delivery</p>
-            <div className="space-y-2">
-              {zoneOptions.map((option) => (
-                <label
-                  key={option.value}
-                  className={`flex min-h-12 cursor-pointer items-center justify-between gap-3 border px-3 py-3 text-sm transition sm:gap-4 sm:px-4 ${
-                    zone === option.value
-                      ? "border-black bg-neutral-50"
-                      : "border-neutral-200 hover:border-neutral-400"
-                  }`}
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <input
-                      type="radio"
-                      name="deliveryZone"
-                      value={option.value}
-                      checked={zone === option.value}
-                      onChange={() => setZone(option.value)}
-                      className="accent-black"
-                    />
-                    <span className="font-medium">{option.label}</span>
-                  </span>
-                  <span className="shrink-0 text-neutral-500">{option.hint}</span>
+          <fieldset
+            disabled={busy}
+            className="order-2 min-w-0 space-y-6 border-0 p-0 disabled:opacity-60 lg:order-1"
+          >
+            {/* Contact details */}
+            <section className="rounded-3xl border border-line bg-white p-6 sm:p-8">
+              <p className={ui.eyebrowPlain}>01 · Contact details</p>
+              <div className="mt-5 space-y-5">
+                <label className={ui.fieldLabel} htmlFor="name">
+                  Full name
+                  <input
+                    id="name"
+                    name="name"
+                    required
+                    autoComplete="name"
+                    className={ui.fieldInput}
+                  />
                 </label>
-              ))}
-            </div>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <label className={ui.fieldLabel} htmlFor="email">
+                    Email
+                    <input
+                      id="email"
+                      name="email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      className={ui.fieldInput}
+                    />
+                  </label>
+                  <label className={ui.fieldLabel} htmlFor="phone">
+                    Phone
+                    <input
+                      id="phone"
+                      name="phone"
+                      required
+                      type="tel"
+                      autoComplete="tel"
+                      className={ui.fieldInput}
+                    />
+                  </label>
+                </div>
+              </div>
+            </section>
 
-            {zone === "abuja" && settings ? (
-              <div className="!mt-4 space-y-3">
-                <p className={ui.fieldLabel}>Abuja area</p>
-                <input
-                  type="search"
-                  value={areaQuery}
-                  onChange={(e) => setAreaQuery(e.target.value)}
-                  placeholder="Search area — e.g. Jabi, Gwarinpa"
-                  className={ui.fieldInput}
-                  aria-label="Search Abuja areas"
-                  autoComplete="off"
-                />
-                <input type="hidden" name="deliveryAreaId" value={areaId} />
-                <div
-                  className="max-h-56 space-y-1 overflow-y-auto border border-neutral-200 p-2"
-                  role="listbox"
-                  aria-label="Abuja areas"
-                >
-                  {filteredAreas.length === 0 ? (
-                    <p className="px-2 py-3 text-sm text-neutral-500">
-                      No areas match “{areaQuery}”.
-                    </p>
-                  ) : (
-                    filteredAreas.map((area) => {
-                      const active = area.id === areaId;
+            {/* Delivery zone & address */}
+            <section className="rounded-3xl border border-line bg-white p-6 sm:p-8">
+              <p className={ui.eyebrowPlain}>02 · Delivery & address</p>
+
+              <div className="mt-5 space-y-6">
+                <div>
+                  <p className={ui.fieldLabel}>Delivery zone</p>
+                  <div className="mt-2.5 grid gap-2.5 sm:grid-cols-3">
+                    {zoneOptions.map((option) => {
+                      const active = zone === option.value;
                       return (
-                        <button
-                          key={area.id}
-                          type="button"
-                          role="option"
-                          aria-selected={active}
-                          onClick={() => setAreaId(area.id)}
-                          className={`flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm transition ${
+                        <label
+                          key={option.value}
+                          className={`flex min-h-14 cursor-pointer flex-col justify-between gap-1 rounded-2xl border px-4 py-3 text-sm transition-all duration-200 ${
                             active
-                              ? "bg-black text-white"
-                              : "hover:bg-neutral-50"
+                              ? "border-ink bg-ink text-paper"
+                              : "border-line bg-white text-ink hover:border-neutral-400 hover:bg-paper-2/60"
                           }`}
                         >
-                          <span className="font-medium">{area.name}</span>
-                          <span
-                            className={
-                              active ? "text-neutral-300" : "text-neutral-500"
-                            }
-                          >
-                            {formatNaira(area.price)}
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="font-semibold">{option.label}</span>
+                            <input
+                              type="radio"
+                              name="deliveryZone"
+                              value={option.value}
+                              checked={active}
+                              onChange={() => setZone(option.value)}
+                              className="sr-only"
+                            />
+                            <span
+                              className={`inline-block size-2 rounded-full ${
+                                active ? "bg-white" : "border border-neutral-300"
+                              }`}
+                              aria-hidden
+                            />
                           </span>
-                        </button>
+                          <span
+                            className={`text-xs tabular-nums ${
+                              active ? "text-neutral-300" : "text-muted"
+                            }`}
+                          >
+                            {option.hint}
+                          </span>
+                        </label>
                       );
-                    })
-                  )}
-                </div>
-                {selectedArea ? (
-                  <p className="text-xs text-neutral-500">
-                    Selected: {selectedArea.name} ·{" "}
-                    {formatNaira(selectedArea.price)}
-                  </p>
-                ) : (
-                  <p className="text-xs text-red-600">Choose an Abuja area.</p>
-                )}
-              </div>
-            ) : null}
-          </div>
-
-          <label className={`${ui.fieldLabel}`} htmlFor="notes">
-            Order notes{" "}
-            <span className="normal-case tracking-normal text-neutral-400">
-              (optional)
-            </span>
-            <textarea
-              id="notes"
-              name="notes"
-              rows={2}
-              placeholder="Trainer bulk, landmark, gate code…"
-              className={`${ui.fieldInput}`}
-            />
-          </label>
-        </fieldset>
-
-        <aside className={`${ui.panel} order-1 h-fit lg:order-2 lg:sticky lg:top-24`}>
-          <h2 className={`${ui.eyebrow} text-black`}>Your order</h2>
-          <ul className="mt-5 divide-y divide-neutral-200 text-sm sm:mt-6">
-            {lines.map(({ product, quantity }) => (
-              <li key={product.id} className="min-w-0 py-4 first:pt-0 last:pb-0">
-                <div className="flex justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-serif text-base italic leading-snug">
-                      {product.name}
-                    </p>
-                    <p className="mt-0.5 text-xs text-neutral-500">
-                      {product.volume}
-                      {quantity > 1
-                        ? ` · ${formatNaira(product.price)} each`
-                        : null}
-                    </p>
+                    })}
                   </div>
-                  <span className="shrink-0 pt-0.5 font-medium tabular-nums">
-                    {formatNaira(product.price * quantity)}
-                  </span>
                 </div>
-                <div className="mt-3">
-                  <QuantityStepper
-                    value={quantity}
-                    onChange={(next) => setQuantity(product.id, next)}
-                    label=""
-                    compact
-                    disabled={busy}
-                    max={Math.max(
-                      1,
-                      typeof product.stock === "number" ? product.stock : 99,
-                    )}
-                    endSlot={
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => removeItem(product.id)}
-                        className="flex h-full items-center px-3.5 text-[10px] font-medium uppercase tracking-[0.16em] text-neutral-600 transition hover:bg-neutral-50 hover:text-black disabled:opacity-50"
-                      >
-                        Remove
-                      </button>
-                    }
-                  />
-                </div>
-                {typeof product.stock === "number" && product.stock <= 0 ? (
-                  <p className="mt-2 text-xs text-red-600">Out of stock</p>
-                ) : typeof product.stock === "number" &&
-                  quantity > product.stock ? (
-                  <p className="mt-2 text-xs text-amber-700">
-                    Only {product.stock} left
-                  </p>
+
+                {zone === "abuja" && settings ? (
+                  <div className="space-y-3 rounded-2xl bg-paper-2 p-4 sm:p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className={ui.fieldLabel}>Abuja area</p>
+                      {selectedArea ? (
+                        <span className="rounded-full bg-white px-3 py-1 text-xs font-medium tabular-nums text-ink">
+                          {selectedArea.name} · {formatNaira(selectedArea.price)}
+                        </span>
+                      ) : (
+                        <span className="text-xs font-medium text-red-600">
+                          Choose an Abuja area
+                        </span>
+                      )}
+                    </div>
+
+                    <input
+                      type="search"
+                      value={areaQuery}
+                      onChange={(e) => setAreaQuery(e.target.value)}
+                      placeholder="Search area — e.g. Jabi, Gwarinpa, Wuse"
+                      className={ui.fieldInput}
+                      aria-label="Search Abuja areas"
+                      autoComplete="off"
+                    />
+                    <input type="hidden" name="deliveryAreaId" value={areaId} />
+
+                    <div
+                      className="max-h-56 space-y-1 overflow-y-auto rounded-2xl border border-line bg-white p-1.5"
+                      role="listbox"
+                      aria-label="Abuja areas"
+                    >
+                      {filteredAreas.length === 0 ? (
+                        <p className="px-3 py-4 text-sm text-muted">
+                          No areas match “{areaQuery}”.
+                        </p>
+                      ) : (
+                        filteredAreas.map((area) => {
+                          const active = area.id === areaId;
+                          return (
+                            <button
+                              key={area.id}
+                              type="button"
+                              role="option"
+                              aria-selected={active}
+                              onClick={() => setAreaId(area.id)}
+                              className={`flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm transition ${
+                                active
+                                  ? "bg-ink text-paper"
+                                  : "text-ink hover:bg-paper-2"
+                              }`}
+                            >
+                              <span className="font-medium">{area.name}</span>
+                              <span
+                                className={`tabular-nums ${
+                                  active ? "text-neutral-300" : "text-muted"
+                                }`}
+                              >
+                                {formatNaira(area.price)}
+                              </span>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
                 ) : null}
-              </li>
-            ))}
-          </ul>
 
-          <dl className="mt-8 space-y-3 border-t border-neutral-200 pt-6 text-sm">
-            <div className="flex justify-between gap-4">
-              <dt className="text-neutral-500">Subtotal</dt>
-              <dd>{formatNaira(subtotal)}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-neutral-500">Delivery</dt>
-              <dd>{formatNaira(deliveryFee)}</dd>
-            </div>
-            <div className="flex justify-between gap-4 border-t border-neutral-200 pt-4 text-lg font-medium">
-              <dt>Total</dt>
-              <dd>{formatNaira(total)}</dd>
-            </div>
-          </dl>
+                <div className="space-y-5 border-t border-line pt-5">
+                  <label className={ui.fieldLabel} htmlFor="city">
+                    City
+                    <input
+                      id="city"
+                      name="city"
+                      required
+                      autoComplete="address-level2"
+                      defaultValue="Abuja"
+                      className={ui.fieldInput}
+                    />
+                  </label>
+                  <label className={ui.fieldLabel} htmlFor="address">
+                    Delivery address
+                    <textarea
+                      id="address"
+                      name="address"
+                      required
+                      rows={3}
+                      autoComplete="street-address"
+                      className={ui.fieldInput}
+                    />
+                  </label>
+                </div>
+              </div>
+            </section>
 
-          {stockBlocked ? (
-            <p className="mt-6 text-sm text-red-600" role="alert">
-              Update quantities for out-of-stock items before paying.
+            {/* Order notes */}
+            <section className="rounded-3xl border border-line bg-white p-6 sm:p-8">
+              <p className={ui.eyebrowPlain}>03 · Order notes</p>
+              <label className={`${ui.fieldLabel} mt-4`} htmlFor="notes">
+                Notes{" "}
+                <span className="font-normal text-muted">(optional)</span>
+                <textarea
+                  id="notes"
+                  name="notes"
+                  rows={2}
+                  placeholder="Trainer bulk, landmark, gate code…"
+                  className={ui.fieldInput}
+                />
+              </label>
+            </section>
+          </fieldset>
+
+          <aside className="order-1 h-fit rounded-3xl bg-paper-2 p-6 sm:p-8 lg:sticky lg:top-24 lg:order-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className={ui.eyebrowPlain}>Your order</p>
+              <span className="rounded-full bg-white px-3 py-1 text-[11px] font-medium tabular-nums text-neutral-700">
+                {lines.reduce((s, l) => s + l.quantity, 0)} items
+              </span>
+            </div>
+
+            <ul className="mt-5 divide-y divide-line text-sm">
+              {lines.map(({ product, quantity }) => (
+                <li
+                  key={product.id}
+                  className="min-w-0 py-4 first:pt-0 last:pb-0"
+                >
+                  <div className="flex gap-3.5">
+                    <div className="relative h-16 w-14 shrink-0 overflow-hidden rounded-xl bg-white">
+                      <Image
+                        src={product.image}
+                        alt={product.name}
+                        fill
+                        sizes="56px"
+                        className="object-cover"
+                      />
+                    </div>
+                    <div className="flex min-w-0 flex-1 justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-sans text-sm font-semibold leading-snug text-ink">
+                          {product.name}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted">
+                          {product.volume}
+                          {quantity > 1
+                            ? ` · ${formatNaira(product.price)} each`
+                            : null}
+                        </p>
+                      </div>
+                      <span className="shrink-0 pt-0.5 text-sm font-semibold tabular-nums text-ink">
+                        {formatNaira(product.price * quantity)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="mt-3">
+                    <QuantityStepper
+                      value={quantity}
+                      onChange={(next) => setQuantity(product.id, next)}
+                      label=""
+                      compact
+                      disabled={busy}
+                      max={Math.max(
+                        1,
+                        typeof product.stock === "number" ? product.stock : 99,
+                      )}
+                      endSlot={
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => removeItem(product.id)}
+                          className="flex h-full items-center px-3.5 text-xs font-medium text-muted transition hover:bg-paper-2 hover:text-ink disabled:opacity-50"
+                        >
+                          Remove
+                        </button>
+                      }
+                    />
+                  </div>
+                  {typeof product.stock === "number" && product.stock <= 0 ? (
+                    <p className="mt-2 text-xs font-medium text-red-600">
+                      Out of stock
+                    </p>
+                  ) : typeof product.stock === "number" &&
+                    quantity > product.stock ? (
+                    <p className="mt-2 text-xs font-medium text-amber-700">
+                      Only {product.stock} left
+                    </p>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+
+            <dl className="mt-6 space-y-3 border-t border-line pt-5 text-sm">
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted">Subtotal</dt>
+                <dd className="font-medium tabular-nums text-ink">
+                  {formatNaira(subtotal)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted">Delivery</dt>
+                <dd className="font-medium tabular-nums text-ink">
+                  {formatNaira(deliveryFee)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4 border-t border-line pt-4 text-lg font-semibold text-ink">
+                <dt>Total</dt>
+                <dd className="tabular-nums">{formatNaira(total)}</dd>
+              </div>
+            </dl>
+
+            {stockBlocked ? (
+              <p
+                className="mt-5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+                role="alert"
+              >
+                Update quantities for out-of-stock items before paying.
+              </p>
+            ) : null}
+
+            <button
+              type="submit"
+              disabled={busy || !settings || stockBlocked}
+              className={`${ui.btnPrimary} group mt-6 w-full gap-3`}
+            >
+              {busy ? (
+                <>
+                  <Spinner className="h-4 w-4 text-white" label="Processing" />
+                  <span>
+                    {phase === "preparing"
+                      ? "Preparing…"
+                      : phase === "awaiting_payment"
+                        ? "Complete payment…"
+                        : "Confirming…"}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span>Pay {formatNaira(total)}</span>
+                  <span className={ui.ctaArrowCircle} aria-hidden>
+                    →
+                  </span>
+                </>
+              )}
+            </button>
+
+            {error ? (
+              <p
+                className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+                role="alert"
+              >
+                {error}
+              </p>
+            ) : null}
+
+            <p className="mt-4 text-xs leading-relaxed text-muted">
+              Secured by Paystack. Products are for professional use only.
+              Delivery is included in the total above.
             </p>
-          ) : null}
-
-          <button
-            type="submit"
-            disabled={busy || !settings || stockBlocked}
-            className={`${ui.btnPrimary} mt-6 w-full gap-3`}
-          >
-            {busy ? (
-              <>
-                <Spinner className="h-4 w-4 text-white" label="Processing" />
-                {phase === "preparing"
-                  ? "Preparing…"
-                  : phase === "awaiting_payment"
-                    ? "Complete payment…"
-                    : "Confirming…"}
-              </>
-            ) : (
-              `Pay ${formatNaira(total)}`
-            )}
-          </button>
-
-          {error ? (
-            <p className="mt-4 text-sm text-red-600" role="alert">
-              {error}
-            </p>
-          ) : null}
-
-          <p className="mt-4 text-xs leading-relaxed text-neutral-500">
-            Secured by Paystack. Products are for professional use only.
-            Delivery is included in the total above.
-          </p>
-        </aside>
-      </form>
+          </aside>
+        </form>
+      </div>
     </div>
   );
 }

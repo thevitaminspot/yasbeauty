@@ -13,6 +13,7 @@ import { ui } from "@/lib/ui";
 export const metadata = {
   title: "My orders",
   description: "Your Yas Beauty Allure shop orders.",
+  robots: { index: false, follow: false },
 };
 
 async function OrdersBody() {
@@ -41,21 +42,37 @@ async function OrdersBody() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Account"
-        title="My orders"
-        lede="Each order is listed separately. Open one for items, delivery, and status."
-      />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <PageHeader
+          eyebrow="Account"
+          title="My orders"
+          titleMuted={
+            orders.length > 0 ? `(${orders.length})` : undefined
+          }
+          lede="Each order is listed separately. Open one for items, delivery status, and receipt details."
+        />
+        <Link href="/account/bookings" className={ui.btnGhost}>
+          View studio bookings →
+        </Link>
+      </div>
 
       {orders.length === 0 ? (
-        <div className={`${ui.panel} mt-12`}>
-          <p className="text-sm text-neutral-600">No orders yet.</p>
-          <Link href="/shop" className={`${ui.btnSecondary} mt-6`}>
-            Browse the shop
+        <div className="mt-10 rounded-3xl bg-paper-2 p-8 text-center sm:p-12">
+          <p className="font-sans text-lg font-semibold text-ink">
+            No orders yet
+          </p>
+          <p className="mt-2 text-sm text-muted">
+            When you place an order with this email, it will appear here.
+          </p>
+          <Link href="/shop" className={`${ui.btnPrimary} group mt-6`}>
+            <span>Browse the shop</span>
+            <span className={ui.ctaArrowCircle} aria-hidden>
+              →
+            </span>
           </Link>
         </div>
       ) : (
-        <div className="mt-12 space-y-5">
+        <div className="mt-10 space-y-4">
           {orders.map((order) => (
             <OrderSummaryCard
               key={order.reference}
@@ -74,14 +91,19 @@ async function OrdersBody() {
 
 export default function AccountOrdersPage() {
   return (
-    <div className={ui.pageShell}>
-      <Suspense
-        fallback={
-          <div className="h-40 animate-pulse border border-neutral-200 bg-neutral-50" />
-        }
-      >
-        <OrdersBody />
-      </Suspense>
+    <div className="bg-paper">
+      <div className={ui.pageShell}>
+        <Suspense
+          fallback={
+            <div className="space-y-4">
+              <div className="h-10 w-48 animate-pulse rounded-full bg-paper-2" />
+              <div className="h-40 animate-pulse rounded-2xl bg-paper-2" />
+            </div>
+          }
+        >
+          <OrdersBody />
+        </Suspense>
+      </div>
     </div>
   );
 }

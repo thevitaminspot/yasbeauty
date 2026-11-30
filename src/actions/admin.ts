@@ -1,7 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { revalidateCatalog, slugify } from "@/lib/admin-catalog";
+import {
+  revalidateCatalog,
+  revalidateStudioAvailability,
+  revalidateStudioDelivery,
+  revalidateStudioTraining,
+  slugify,
+} from "@/lib/admin-catalog";
 import {
   readAvailability,
   readBlockedDates,
@@ -13,6 +19,7 @@ import {
 import { uploadImage } from "@/lib/images";
 import {
   getBookingById,
+  isBookingPaid,
   updateBookingStatus,
   type BookingRequest,
 } from "@/lib/bookings-store";
@@ -24,6 +31,7 @@ import {
 } from "@/lib/mail";
 import {
   getOrderByReference,
+  isOrderPaid,
   updateOrderFulfillment,
 } from "@/lib/orders-store";
 import type { Product, ProductCategory } from "@/lib/product-types";
@@ -63,9 +71,7 @@ async function requireAdmin(): Promise<ActionResult | null> {
 }
 
 function revalidateAvailability() {
-  revalidatePath("/admin");
-  revalidatePath("/admin/availability");
-  revalidatePath("/book");
+  revalidateStudioAvailability();
 }
 
 const categories: ProductCategory[] = [
@@ -126,7 +132,15 @@ const VALID_BOOKING_STATUSES = new Set<BookingRequest["status"]>([
 ]);
 
 function isSafeImageSrc(src: string): boolean {
-  if (src.startsWith("/") && !src.startsWith("//")) return true;
+  if (
+    src.startsWith("/") &&
+    !src.startsWith("//") &&
+    !src.includes("..") &&
+    !src.includes("\\") &&
+    !/[\s\x00-\x1f\x7f]/.test(src)
+  ) {
+    return true;
+  }
   try {
     const parsed = new URL(src);
     return (
@@ -349,10 +363,17 @@ export async function setBookingStatus(
   }
 
   const previous = await getBookingById(id);
+  if (!previous || !isBookingPaid(previous)) {
+    return {
+      ok: false,
+      error: "Only deposit-paid bookings can be managed in admin.",
+    };
+  }
+
   const updated = await updateBookingStatus(id, status);
   if (!updated) return { ok: false, error: "Booking not found" };
 
-  if (previous && previous.status !== updated.status) {
+  if (previous.status !== updated.status) {
     try {
       if (updated.status === "cancelled") {
         await sendBookingCancelledEmails(updated);
@@ -368,6 +389,8 @@ export async function setBookingStatus(
 
   revalidatePath("/admin");
   revalidatePath("/admin/bookings");
+  revalidatePath("/account/bookings");
+  revalidatePath(`/account/bookings/${encodeURIComponent(id)}`);
   return { ok: true };
 }
 
@@ -383,13 +406,14 @@ export async function setOrderFulfillment(
   }
 
   const previous = await getOrderByReference(reference);
+  if (!previous || !isOrderPaid(previous)) {
+    return { ok: false, error: "Only paid orders can be fulfilled." };
+  }
+
   const updated = await updateOrderFulfillment(reference, fulfillmentStatus);
   if (!updated) return { ok: false, error: "Order not found." };
 
-  if (
-    previous &&
-    previous.fulfillmentStatus !== updated.fulfillmentStatus
-  ) {
+  if (previous.fulfillmentStatus !== updated.fulfillmentStatus) {
     try {
       await sendOrderFulfillmentEmails(updated, fulfillmentStatus);
     } catch (err) {
@@ -411,13 +435,33 @@ export async function saveDeliverySettingsAction(
   const denied = await requireAdmin();
   if (denied) return denied;
 
-  if (!Array.isArray(settings.abujaAreas) || settings.abujaAreas.length === 0) {
-    return { ok: false, error: "Add at least one Abuja delivery area." };
+  if (
+    !Array.isArray(settings.abujaAreas) ||
+    settings.abujaAreas.length === 0 ||
+    settings.abujaAreas.length > 200
+  ) {
+    return { ok: false, error: "Add between 1 and 200 Abuja delivery areas." };
+  }
+
+  for (const area of settings.abujaAreas) {
+    const price = Number(area?.price);
+    if (!Number.isFinite(price) || price < 0 || price > MAX_MONEY_NAIRA) {
+      return { ok: false, error: "Enter valid Abuja delivery prices." };
+    }
+  }
+  if (
+    !Number.isFinite(Number(settings.outOfAbujaPrice)) ||
+    Number(settings.outOfAbujaPrice) < 0 ||
+    Number(settings.outOfAbujaPrice) > MAX_MONEY_NAIRA ||
+    !Number.isFinite(Number(settings.internationalPrice)) ||
+    Number(settings.internationalPrice) < 0 ||
+    Number(settings.internationalPrice) > MAX_MONEY_NAIRA
+  ) {
+    return { ok: false, error: "Enter valid shipping prices." };
   }
 
   await writeDeliverySettings(settings);
-  revalidatePath("/admin/delivery");
-  revalidatePath("/checkout");
+  revalidateStudioDelivery();
   return { ok: true };
 }
 
@@ -442,8 +486,7 @@ export async function saveTrainingSettingsAction(
   }
 
   await writeTrainingSettings(next);
-  revalidatePath("/admin/training");
-  revalidatePath("/book");
+  revalidateStudioTraining();
   return { ok: true };
 }
 
@@ -483,7 +526,7 @@ export async function blockDate(
   rows.push({
     id: `bd_${Date.now().toString(36)}`,
     date: iso,
-    reason: reason.trim(),
+    reason: reason.trim().slice(0, 300),
   });
   await writeBlockedDates(rows);
   revalidateAvailability();
@@ -515,10 +558,11 @@ export async function saveWeeklyAvailability(
     return { ok: false, error: "Weekly schedule must cover all 7 days." };
   }
 
-  const cleanedSlots = slots
+  const cleanedSlots = (Array.isArray(slots) ? slots : [])
+    .slice(0, 48)
     .map((slot) => ({
-      id: slot.id.trim(),
-      label: slot.label.trim(),
+      id: String(slot?.id ?? "").trim().slice(0, 40),
+      label: String(slot?.label ?? "").trim().slice(0, 60),
     }))
     .filter((slot) => slot.id && slot.label);
 

@@ -24,39 +24,40 @@ export function OrderSummaryCard({
   const extra = Math.max(0, previews.length - shown.length);
 
   return (
-    <article className="border border-neutral-200 bg-white">
-      <div className="flex items-start justify-between gap-4 border-b border-neutral-200 px-4 py-4 sm:px-5">
+    <article className="overflow-hidden rounded-2xl border border-line bg-white transition-colors duration-200 hover:border-neutral-300">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line bg-paper-2/60 px-5 py-4 sm:px-6 sm:py-5">
         <div className="min-w-0 space-y-2">
-          <StatusPill
-            label={fulfillmentLabel(order.fulfillmentStatus)}
-            tone={fulfillmentTone(order.fulfillmentStatus)}
-          />
-          <p className="text-sm text-neutral-500">
-            {formatAccountDate(order.createdAt)}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <StatusPill
+              label={fulfillmentLabel(order.fulfillmentStatus)}
+              tone={fulfillmentTone(order.fulfillmentStatus)}
+            />
+            <span className="text-xs text-muted">
+              {formatAccountDate(order.createdAt)}
+            </span>
+          </div>
+          <p className="font-mono text-xs text-neutral-500">
+            {order.reference}
           </p>
-          <p className="font-mono text-xs text-neutral-400">{order.reference}</p>
         </div>
+
         <div className="shrink-0 text-right">
-          <p className="text-base font-medium tabular-nums sm:text-lg">
+          <p className="text-base font-semibold tabular-nums text-ink sm:text-lg">
             {formatNaira(order.amount / 100)}
           </p>
-          <p className="mt-1 text-xs text-neutral-500 sm:text-sm">
+          <p className="mt-0.5 text-xs text-muted">
             {itemCount} {itemCount === 1 ? "item" : "items"}
+            {order.delivery ? ` · ${order.delivery.areaName}` : ""}
           </p>
-          {order.delivery ? (
-            <p className="mt-0.5 max-w-[9rem] truncate text-xs text-neutral-400 sm:max-w-none">
-              {order.delivery.areaName}
-            </p>
-          ) : null}
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-4 px-4 py-4 sm:px-5">
+      <div className="flex items-center justify-between gap-4 px-5 py-4 sm:px-6">
         <div className="flex min-w-0 items-center">
           {shown.map((item, index) => (
             <span
               key={`${order.reference}-preview-${index}`}
-              className="relative -ml-2 h-12 w-10 overflow-hidden border border-white bg-neutral-100 first:ml-0 sm:h-14 sm:w-12"
+              className="relative -ml-2 h-14 w-12 overflow-hidden rounded-xl border-2 border-white bg-paper-2 first:ml-0"
               style={{ zIndex: shown.length - index }}
             >
               {item.image ? (
@@ -68,14 +69,14 @@ export function OrderSummaryCard({
                   className="object-cover"
                 />
               ) : (
-                <span className="flex h-full items-center justify-center text-[10px] text-neutral-400">
+                <span className="flex h-full items-center justify-center text-[10px] text-muted">
                   —
                 </span>
               )}
             </span>
           ))}
           {extra > 0 ? (
-            <span className="ml-3 shrink-0 text-xs text-neutral-500 sm:text-sm">
+            <span className="ml-3 shrink-0 rounded-full bg-paper-2 px-2.5 py-1 text-xs font-medium text-neutral-600">
               +{extra}
             </span>
           ) : null}
@@ -83,9 +84,9 @@ export function OrderSummaryCard({
 
         <Link
           href={`/account/orders/${encodeURIComponent(order.reference)}`}
-          className={`${ui.btnSecondary} !min-h-10 shrink-0 !px-4 !py-2.5`}
+          className={`${ui.btnSecondary} !min-h-10 shrink-0 !px-5 !py-2 text-xs`}
         >
-          View
+          View order →
         </Link>
       </div>
     </article>

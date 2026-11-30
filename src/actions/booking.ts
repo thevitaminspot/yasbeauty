@@ -1,13 +1,26 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { accountEmailsFromUser, emailMatchesAccount } from "@/lib/account";
+import { isAuthEnabled } from "@/lib/auth-config";
 import {
+  getCachedAvailability,
   isDateBookable,
   readAvailability,
 } from "@/lib/availability-store";
 import { bookingDepositNaira, isTrainingService } from "@/lib/booking-deposit";
-import { isValidEmail, signBookingToken } from "@/lib/booking-token";
-import { appendBooking } from "@/lib/bookings-store";
+import {
+  isValidEmail,
+  signBookingToken,
+  verifyBookingToken,
+} from "@/lib/booking-token";
+import {
+  appendBooking,
+  cancelUnpaidBooking,
+  getBookingById,
+  isBookingPaid,
+} from "@/lib/bookings-store";
 import { nairaToKobo } from "@/lib/paystack";
 import { enforceRateLimitFromHeadersAsync } from "@/lib/rate-limit";
 import { getServiceBySlug } from "@/lib/studio-services";
@@ -127,6 +140,71 @@ export async function listPreferredSlots(date: string) {
     };
   }
 
-  const availability = await readAvailability();
+  const availability = await getCachedAvailability();
   return { ok: true as const, slots: availability.slots, error: "" };
+}
+
+export async function cancelUnpaidBookingRequest(input: {
+  bookingId: string;
+  bookingToken?: string;
+}) {
+  const rate = await enforceRateLimitFromHeadersAsync(await headers(), "booking");
+  if (!rate.ok) return { ok: false as const, error: rate.error };
+
+  const bookingId =
+    typeof input?.bookingId === "string" ? input.bookingId.trim() : "";
+  const bookingToken =
+    typeof input?.bookingToken === "string"
+      ? input.bookingToken.trim() || undefined
+      : undefined;
+
+  if (!bookingId) {
+    return { ok: false as const, error: "Missing booking." };
+  }
+
+  const booking = await getBookingById(bookingId);
+  if (!booking) {
+    return { ok: false as const, error: "Booking not found." };
+  }
+
+  let authorized = verifyBookingToken(booking.id, bookingToken);
+
+  if (!authorized && isAuthEnabled()) {
+    try {
+      const { currentUser } = await import("@clerk/nextjs/server");
+      const user = await currentUser();
+      if (user) {
+        const emails = accountEmailsFromUser(user);
+        if (emailMatchesAccount(booking.email, emails)) {
+          authorized = true;
+        }
+      }
+    } catch {
+      authorized = false;
+    }
+  }
+
+  if (!authorized) {
+    return { ok: false as const, error: "Unauthorized." };
+  }
+
+  if (isBookingPaid(booking)) {
+    return {
+      ok: false as const,
+      error: "Deposit has already been paid for this booking.",
+    };
+  }
+
+  const cancelled = await cancelUnpaidBooking(booking.id);
+  if (!cancelled) {
+    return {
+      ok: false as const,
+      error: "Booking could not be cancelled.",
+    };
+  }
+
+  revalidatePath("/account/bookings");
+  revalidatePath(`/account/bookings/${encodeURIComponent(booking.id)}`);
+
+  return { ok: true as const, booking: cancelled };
 }

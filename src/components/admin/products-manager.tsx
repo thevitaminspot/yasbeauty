@@ -97,6 +97,22 @@ function stockLabel(stock: number) {
   return `${stock} left`;
 }
 
+function stockBadgeClass(stock: number) {
+  if (stock <= 0) return "border-red-200 bg-red-50 text-red-700";
+  if (stock <= 5) return "border-amber-200 bg-amber-50 text-amber-800";
+  return "border-line bg-paper-2 text-neutral-700";
+}
+
+function categoryLabel(category: ProductCategory) {
+  return categories.find((c) => c.value === category)?.label ?? category;
+}
+
+const compactBtn =
+  "inline-flex items-center justify-center rounded-full border border-line-strong bg-white px-3.5 py-1.5 text-xs font-medium tracking-[-0.01em] text-ink transition hover:border-ink hover:bg-paper-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45";
+
+const compactDangerBtn =
+  "inline-flex items-center justify-center rounded-full border border-line-strong bg-white px-3.5 py-1.5 text-xs font-medium tracking-[-0.01em] text-neutral-600 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45";
+
 export function ProductsManager({ products }: { products: Product[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -196,14 +212,22 @@ export function ProductsManager({ products }: { products: Product[] }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search products…"
-          className={`${adminField} mt-0 w-full max-w-sm`}
+          aria-label="Search products"
+          className={`${adminField} mt-0! w-full max-w-sm`}
         />
         <button type="button" onClick={openCreate} className={adminPrimaryBtn}>
           Add product
         </button>
       </div>
 
-      {message ? <p className="text-sm text-neutral-700">{message}</p> : null}
+      {message ? (
+        <p
+          role="status"
+          className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink"
+        >
+          {message}
+        </p>
+      ) : null}
 
       <Modal
         open={Boolean(draft)}
@@ -302,7 +326,7 @@ export function ProductsManager({ products }: { products: Product[] }) {
                   setDraft({ ...draft, wasPrice: digitsOnly(e.target.value) })
                 }
               />
-              <span className="mt-1 block text-[11px] font-normal normal-case tracking-normal text-neutral-500">
+              <span className="mt-1.5 block text-[11px] font-normal normal-case tracking-normal text-muted">
                 Old price shown struck through. Must be higher than Price.
               </span>
             </label>
@@ -385,9 +409,10 @@ export function ProductsManager({ products }: { products: Product[] }) {
                 }
               />
             </label>
-            <label className="flex items-center gap-2 text-sm text-neutral-700">
+            <label className="flex items-center gap-2.5 rounded-xl border border-line bg-paper-2/60 px-3.5 py-2.5 text-sm font-medium text-ink transition hover:border-line-strong">
               <input
                 type="checkbox"
+                className="h-4 w-4 rounded border-line-strong accent-ink"
                 checked={draft.featured}
                 onChange={(e) =>
                   setDraft({ ...draft, featured: e.target.checked })
@@ -395,9 +420,10 @@ export function ProductsManager({ products }: { products: Product[] }) {
               />
               Featured
             </label>
-            <label className="flex items-center gap-2 text-sm text-neutral-700">
+            <label className="flex items-center gap-2.5 rounded-xl border border-line bg-paper-2/60 px-3.5 py-2.5 text-sm font-medium text-ink transition hover:border-line-strong">
               <input
                 type="checkbox"
+                className="h-4 w-4 rounded border-line-strong accent-ink"
                 checked={draft.bestseller}
                 onChange={(e) =>
                   setDraft({ ...draft, bestseller: e.target.checked })
@@ -406,7 +432,10 @@ export function ProductsManager({ products }: { products: Product[] }) {
               Bestseller
             </label>
             {formError ? (
-              <p className="md:col-span-2 text-sm text-red-600" role="alert">
+              <p
+                className="md:col-span-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+                role="alert"
+              >
                 {formError}
               </p>
             ) : null}
@@ -420,13 +449,13 @@ export function ProductsManager({ products }: { products: Product[] }) {
         </AdminPanel>
       ) : (
         <PaginatedTableWrap pagination={pagination.tablePaginationProps("products")}>
-          <ul className="divide-y divide-neutral-100">
+          <ul className="divide-y divide-line/70">
             {pagination.visible.map((product) => (
               <li
                 key={product.id}
-                className="flex flex-wrap items-center gap-4 px-5 py-4"
+                className="flex flex-wrap items-center gap-4 px-5 py-4 transition hover:bg-paper-2/40"
               >
-                <div className="relative h-14 w-14 shrink-0 overflow-hidden bg-neutral-100">
+                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-line bg-paper-2">
                   <Image
                     src={product.image}
                     alt=""
@@ -436,27 +465,42 @@ export function ProductsManager({ products }: { products: Product[] }) {
                   />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium">{product.name}</p>
-                  <p className="mt-0.5 text-sm text-neutral-500">
-                    {product.category} · <ProductPrice product={product} />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate font-sans text-sm font-semibold tracking-[-0.01em] text-ink">
+                      {product.name}
+                    </p>
+                    {product.featured ? (
+                      <span className="inline-flex items-center rounded-full border border-line bg-paper-2 px-2 py-0.5 text-[11px] font-medium text-neutral-600">
+                        Featured
+                      </span>
+                    ) : null}
+                    {product.bestseller ? (
+                      <span className="inline-flex items-center rounded-full border border-line bg-paper-2 px-2 py-0.5 text-[11px] font-medium text-neutral-600">
+                        Bestseller
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
+                    <span>{categoryLabel(product.category)}</span>
+                    <span aria-hidden className="text-neutral-300">
+                      ·
+                    </span>
+                    <ProductPrice
+                      product={product}
+                      className="font-medium tabular-nums text-ink"
+                    />
                   </p>
                 </div>
-                <p
-                  className={`shrink-0 text-sm tabular-nums ${
-                    product.stock <= 0
-                      ? "text-red-600"
-                      : product.stock <= 5
-                        ? "text-amber-700"
-                        : "text-neutral-700"
-                  }`}
+                <span
+                  className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-1 text-xs font-medium tabular-nums ${stockBadgeClass(product.stock)}`}
                 >
                   {stockLabel(product.stock)}
-                </p>
-                <div className="flex flex-wrap gap-2">
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={pending}
-                    className={adminGhostBtn}
+                    className={compactBtn}
                     onClick={() => openEdit(product)}
                   >
                     Edit
@@ -464,7 +508,7 @@ export function ProductsManager({ products }: { products: Product[] }) {
                   <button
                     type="button"
                     disabled={pending}
-                    className={adminGhostBtn}
+                    className={compactDangerBtn}
                     onClick={() => {
                       setDeleteError("");
                       setDeleteTarget(product);
@@ -493,10 +537,10 @@ export function ProductsManager({ products }: { products: Product[] }) {
         detail={
           deleteTarget ? (
             <>
-              <p className="font-medium text-black">{deleteTarget.name}</p>
-              <p className="mt-1 text-neutral-500">
+              <p className="font-medium text-ink">{deleteTarget.name}</p>
+              <p className="mt-1 text-xs tabular-nums text-muted">
                 <ProductPrice product={deleteTarget} /> ·{" "}
-                {deleteTarget.category}
+                {categoryLabel(deleteTarget.category)}
               </p>
             </>
           ) : null

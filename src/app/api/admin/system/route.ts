@@ -1,6 +1,15 @@
-import { revalidatePath } from "next/cache";
+import { count } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { isDatabaseConfigured } from "@/db";
+import { getDb, isDatabaseConfigured } from "@/db";
+import {
+  products as productsTable,
+  services as servicesTable,
+} from "@/db/schema";
+import {
+  revalidateCatalog,
+  revalidateStudioAvailability,
+  revalidateStudioDelivery,
+} from "@/lib/admin-catalog";
 import { readAvailability } from "@/lib/availability-store";
 import { readDeliverySettings } from "@/lib/delivery-store";
 import { readProducts } from "@/lib/products-store";
@@ -25,16 +34,17 @@ export async function GET() {
       });
     }
 
-    const [products, services, delivery] = await Promise.all([
-      readProducts(),
-      readServices(),
+    const db = getDb();
+    const [productRows, serviceRows, delivery] = await Promise.all([
+      db.select({ value: count() }).from(productsTable),
+      db.select({ value: count() }).from(servicesTable),
       readDeliverySettings(),
     ]);
 
     return NextResponse.json({
       database: true,
-      products: products.length,
-      services: services.length,
+      products: productRows[0]?.value ?? 0,
+      services: serviceRows[0]?.value ?? 0,
       abujaAreas: delivery.abujaAreas.length,
     });
   } catch (error) {
@@ -72,8 +82,11 @@ export async function POST(request: Request) {
         );
       }
 
-      const before = await readProducts();
-      const beforeCount = before.length;
+      const db = getDb();
+      const [beforeCountRow] = await db
+        .select({ value: count() })
+        .from(productsTable);
+      const beforeCount = beforeCountRow?.value ?? 0;
 
       // Store readers seed missing catalogue rows when empty/partial.
       const [products, services, delivery] = await Promise.all([
@@ -85,11 +98,9 @@ export async function POST(request: Request) {
 
       const created = Math.max(0, products.length - beforeCount);
 
-      revalidatePath("/shop");
-      revalidatePath("/admin");
-      revalidatePath("/admin/products");
-      revalidatePath("/admin/services");
-      revalidatePath("/admin/delivery");
+      revalidateCatalog();
+      revalidateStudioAvailability();
+      revalidateStudioDelivery();
 
       return NextResponse.json({
         ok: true,

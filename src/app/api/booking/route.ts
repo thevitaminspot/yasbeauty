@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createBookingRequest } from "@/actions/booking";
+import { assertSameOriginJson } from "@/lib/booking-token";
 
 type Body = {
   serviceSlug?: string;
@@ -13,6 +14,11 @@ type Body = {
 };
 
 export async function POST(request: Request) {
+  const csrfError = assertSameOriginJson(request);
+  if (csrfError) {
+    return NextResponse.json({ error: csrfError }, { status: 403 });
+  }
+
   let body: Body;
   try {
     body = (await request.json()) as Body;
@@ -33,8 +39,13 @@ export async function POST(request: Request) {
 
   if ("error" in result) {
     const status = result.error?.includes("Too many requests") ? 429 : 400;
-    return NextResponse.json({ error: result.error }, { status });
+    return NextResponse.json(
+      { error: result.error },
+      { status, headers: { "Cache-Control": "private, no-store" } },
+    );
   }
 
-  return NextResponse.json(result);
+  return NextResponse.json(result, {
+    headers: { "Cache-Control": "private, no-store" },
+  });
 }

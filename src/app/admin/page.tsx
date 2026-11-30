@@ -8,7 +8,8 @@ import {
   AdminSection,
   AdminStatCard,
 } from "@/components/admin/ui";
-import { readBookings } from "@/lib/bookings-store";
+import { readBookings, type BookingRequest } from "@/lib/bookings-store";
+import { fulfillmentLabel, type FulfillmentStatus } from "@/lib/delivery-types";
 import { formatNaira } from "@/lib/format";
 import { readOrders } from "@/lib/orders-store";
 import { readProducts } from "@/lib/products-store";
@@ -16,6 +17,50 @@ import { requireAdminPage } from "@/lib/store-admin";
 
 export const metadata = { title: "Today" };
 export const instant = false;
+
+const badgeBase =
+  "inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium";
+
+function orderBadgeClass(status: FulfillmentStatus) {
+  switch (status) {
+    case "delivered":
+      return `${badgeBase} border-emerald-200 bg-emerald-50 text-emerald-800`;
+    case "sent":
+      return `${badgeBase} border-sky-200 bg-sky-50 text-sky-800`;
+    case "packed":
+      return `${badgeBase} border-amber-200 bg-amber-50 text-amber-900`;
+    case "confirmed":
+    default:
+      return `${badgeBase} border-line bg-paper-2 text-ink`;
+  }
+}
+
+function bookingBadgeClass(status: BookingRequest["status"]) {
+  switch (status) {
+    case "confirmed":
+      return `${badgeBase} border-emerald-200 bg-emerald-50 text-emerald-800`;
+    case "pending":
+      return `${badgeBase} border-amber-200 bg-amber-50 text-amber-900`;
+    case "cancelled":
+      return `${badgeBase} border-red-200 bg-red-50 text-red-700`;
+    case "completed":
+    default:
+      return `${badgeBase} border-line bg-paper-2 text-ink`;
+  }
+}
+
+function bookingStatusLabel(status: BookingRequest["status"]) {
+  switch (status) {
+    case "pending":
+      return "Pending";
+    case "confirmed":
+      return "Confirmed";
+    case "completed":
+      return "Completed";
+    case "cancelled":
+      return "Cancelled";
+  }
+}
 
 function when(iso: string) {
   try {
@@ -60,15 +105,27 @@ export default async function AdminTodayPage() {
       />
 
       {pendingBookings.length > 0 ? (
-        <AdminPanel className="mb-8 border-amber-200 bg-amber-50/60 px-5 py-4">
-          <p className="text-sm text-amber-950/80">
-            <strong>{pendingBookings.length}</strong> booking
-            {pendingBookings.length === 1 ? "" : "s"} waiting for confirmation.{" "}
-            <Link href="/admin/bookings" className="underline underline-offset-2">
-              Review
-            </Link>
-          </p>
-        </AdminPanel>
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 px-5 py-4">
+          <div className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="h-2 w-2 shrink-0 rounded-full bg-amber-500"
+            />
+            <p className="text-sm text-amber-950">
+              <strong className="font-semibold tabular-nums">
+                {pendingBookings.length}
+              </strong>{" "}
+              booking{pendingBookings.length === 1 ? "" : "s"} waiting for
+              confirmation.
+            </p>
+          </div>
+          <Link
+            href="/admin/bookings"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-ink bg-ink px-4 py-1.5 text-xs font-medium tracking-[-0.01em] text-paper transition hover:bg-neutral-800 active:scale-[0.98]"
+          >
+            Review bookings →
+          </Link>
+        </div>
       ) : null}
 
       <AdminQuickActions>
@@ -82,7 +139,7 @@ export default async function AdminTodayPage() {
         <AdminQuickAction href="/admin/messages">Read messages</AdminQuickAction>
       </AdminQuickActions>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         <AdminStatCard
           href="/admin/orders"
           label="Orders"
@@ -114,28 +171,41 @@ export default async function AdminTodayPage() {
       <div className="mt-10 grid gap-8 xl:grid-cols-[1.15fr_0.85fr]">
         <AdminSection title="Recent orders" href="/admin/orders">
           <AdminPanel>
-            <ul className="divide-y divide-neutral-100">
+            <ul className="divide-y divide-line/70">
               {recentOrders.map((order) => (
                 <li key={order.reference}>
                   <Link
                     href={`/admin/orders/${encodeURIComponent(order.reference)}`}
-                    className="block px-5 py-4 text-sm transition hover:bg-neutral-50"
+                    className="group block px-5 py-4 text-sm transition hover:bg-paper-2/60"
                   >
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <p className="font-mono text-xs text-black">
-                        {order.reference}
-                      </p>
-                      <p className="font-medium">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <p className="font-mono text-xs font-medium text-ink">
+                          {order.reference}
+                        </p>
+                        <span
+                          className={orderBadgeClass(order.fulfillmentStatus)}
+                        >
+                          {fulfillmentLabel(order.fulfillmentStatus)}
+                        </span>
+                      </div>
+                      <p className="font-semibold tabular-nums tracking-[-0.01em] text-ink">
                         {formatNaira(order.amount / 100)}
                       </p>
                     </div>
-                    <p className="mt-1 text-neutral-600">
-                      {order.email || order.customer.name} · {order.status} ·{" "}
-                      {order.channel}
+                    <p className="mt-1.5 truncate text-neutral-600">
+                      {order.email || order.customer.name}
+                      <span className="mx-1.5 text-neutral-300">·</span>
+                      <span className="capitalize">{order.channel}</span>
                     </p>
-                    <p className="mt-1 text-[11px] uppercase tracking-[0.12em] text-neutral-400">
-                      {when(order.createdAt)} · Open →
-                    </p>
+                    <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
+                      <span className="tabular-nums">
+                        {when(order.createdAt)}
+                      </span>
+                      <span className="font-medium text-neutral-500 transition group-hover:text-ink">
+                        Open →
+                      </span>
+                    </div>
                   </Link>
                 </li>
               ))}
@@ -148,20 +218,38 @@ export default async function AdminTodayPage() {
 
         <AdminSection title="Studio bookings" href="/admin/bookings">
           <AdminPanel>
-            <ul className="divide-y divide-neutral-100">
+            <ul className="divide-y divide-line/70">
               {upcoming.map((row) => (
                 <li key={row.id}>
                   <Link
                     href={`/admin/bookings?focus=${encodeURIComponent(row.id)}`}
-                    className="block px-5 py-4 transition hover:bg-neutral-50"
+                    className="group block px-5 py-4 text-sm transition hover:bg-paper-2/60"
                   >
-                    <p className="font-medium text-black">{row.serviceName}</p>
-                    <p className="mt-1 text-sm text-neutral-600">
-                      {row.name} · {row.preferredDate} · {row.preferredTime}
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <p className="font-medium tracking-[-0.01em] text-ink">
+                        {row.serviceName}
+                      </p>
+                      <span className={bookingBadgeClass(row.status)}>
+                        {bookingStatusLabel(row.status)}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-neutral-600">
+                      {row.name}
+                      <span className="mx-1.5 text-neutral-300">·</span>
+                      <span className="tabular-nums">
+                        {row.preferredDate} · {row.preferredTime}
+                      </span>
                     </p>
-                    <p className="mt-2 text-[11px] uppercase tracking-[0.12em] text-neutral-400">
-                      {row.status} · Open →
-                    </p>
+                    <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
+                      <span className="tabular-nums">
+                        {row.depositAmount > 0
+                          ? `Deposit ${formatNaira(row.depositAmount / 100)}`
+                          : "Deposit paid"}
+                      </span>
+                      <span className="font-medium text-neutral-500 transition group-hover:text-ink">
+                        Open →
+                      </span>
+                    </div>
                   </Link>
                 </li>
               ))}

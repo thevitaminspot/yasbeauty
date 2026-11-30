@@ -2,14 +2,16 @@ import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 import { accountEmailsFromUser, emailMatchesAccount } from "@/lib/account";
 import { isAuthEnabled } from "@/lib/auth-config";
-import { verifyBookingToken } from "@/lib/booking-token";
+import { assertSameOriginJson, verifyBookingToken } from "@/lib/booking-token";
 import {
   getBookingById,
+  isBookingPaid,
   setBookingDepositReference,
 } from "@/lib/bookings-store";
 import {
   getSiteUrl,
   isPaystackConfigured,
+  isSafePaystackUrl,
   paystackRequest,
   type PaystackInitializeResponse,
 } from "@/lib/paystack";
@@ -25,8 +27,12 @@ async function canInitializeBooking(
     return true;
   }
 
-  if (await isStoreAdmin()) {
-    return true;
+  try {
+    if (await isStoreAdmin()) {
+      return true;
+    }
+  } catch {
+    // Fall through to signed-in owner check
   }
 
   if (isAuthEnabled()) {
@@ -51,6 +57,11 @@ export async function POST(request: Request) {
   const limited = await enforceRateLimitAsync(request, "checkout");
   if (limited) return limited;
 
+  const csrfError = assertSameOriginJson(request);
+  if (csrfError) {
+    return NextResponse.json({ error: csrfError }, { status: 403 });
+  }
+
   if (!isPaystackConfigured()) {
     return NextResponse.json(
       {
@@ -74,7 +85,9 @@ export async function POST(request: Request) {
   const bookingId =
     typeof body.bookingId === "string" ? body.bookingId.trim() : "";
   const bookingToken =
-    typeof body.bookingToken === "string" ? body.bookingToken.trim() : undefined;
+    typeof body.bookingToken === "string"
+      ? body.bookingToken.trim() || undefined
+      : undefined;
 
   if (!bookingId) {
     return NextResponse.json({ error: "Missing booking." }, { status: 400 });
@@ -94,7 +107,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
 
-  if (booking.depositPaid) {
+  // Reject already-paid bookings, but allow unpaid bookings even if
+  // previously auto-cancelled so clients can retry payment from My bookings.
+  if (isBookingPaid(booking)) {
     return NextResponse.json(
       { error: "Deposit already paid for this booking." },
       { status: 400 },
@@ -141,19 +156,26 @@ export async function POST(request: Request) {
       },
     );
 
-    if (!result.status || !result.data?.authorization_url) {
+    if (
+      !result.status ||
+      !result.data?.authorization_url ||
+      !isSafePaystackUrl(result.data.authorization_url)
+    ) {
       return NextResponse.json(
         { error: "Could not start deposit payment. Please try again." },
         { status: 502 },
       );
     }
 
-    return NextResponse.json({
-      authorizationUrl: result.data.authorization_url,
-      accessCode: result.data.access_code,
-      reference: result.data.reference,
-      amount: booking.depositAmount,
-    });
+    return NextResponse.json(
+      {
+        authorizationUrl: result.data.authorization_url,
+        accessCode: result.data.access_code,
+        reference: result.data.reference,
+        amount: booking.depositAmount,
+      },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
   } catch (error) {
     console.error("[paystack] booking-initialize failed:", error);
     return NextResponse.json(

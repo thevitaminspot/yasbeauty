@@ -37,14 +37,19 @@ export function MessagesList({ rows }: { rows: ContactMessage[] }) {
   const pagination = usePaginatedList(filtered, query);
 
   return (
-    <div className="space-y-3">
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search messages…"
-        className={`${adminField} mt-0 w-full max-w-sm`}
-      />
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search messages…"
+          className={`${adminField} mt-0 w-full max-w-sm`}
+        />
+        <p className="text-xs tabular-nums text-muted">
+          {filtered.length} message{filtered.length === 1 ? "" : "s"}
+        </p>
+      </div>
 
       {filtered.length === 0 ? (
         <AdminPanel>
@@ -57,18 +62,42 @@ export function MessagesList({ rows }: { rows: ContactMessage[] }) {
           pagination={pagination.tablePaginationProps("messages")}
           scroll={false}
         >
-          <ul className="divide-y divide-neutral-100">
+          <ul className="divide-y divide-line/70">
             {pagination.visible.map((row) => (
-              <li key={row.id} className="px-5 py-4">
-                <p className="text-[11px] uppercase tracking-[0.12em] text-neutral-400">
-                  {when(row.createdAt)}
-                </p>
-                <p className="mt-2 font-medium text-black">{row.name}</p>
-                <p className="mt-1 text-sm text-neutral-600">
-                  {row.email}
-                  {row.phone ? ` · ${row.phone}` : ""}
-                </p>
-                <p className="mt-3 text-sm leading-relaxed text-neutral-700">
+              <li
+                key={row.id}
+                className="px-5 py-5 transition-colors hover:bg-paper-2/50 sm:px-6"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="font-sans text-base font-semibold tracking-[-0.02em] text-ink">
+                    {row.name}
+                  </p>
+                  <time
+                    dateTime={row.createdAt}
+                    className="text-xs tabular-nums text-muted"
+                  >
+                    {when(row.createdAt)}
+                  </time>
+                </div>
+
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <a
+                    href={`mailto:${row.email}`}
+                    className="inline-flex items-center rounded-full border border-line bg-paper-2 px-3 py-1 text-xs font-medium text-neutral-700 transition hover:border-ink hover:text-ink"
+                  >
+                    {row.email}
+                  </a>
+                  {row.phone ? (
+                    <a
+                      href={`tel:${row.phone}`}
+                      className="inline-flex items-center rounded-full border border-line bg-white px-3 py-1 text-xs font-medium tabular-nums text-neutral-700 transition hover:border-ink hover:text-ink"
+                    >
+                      {row.phone}
+                    </a>
+                  ) : null}
+                </div>
+
+                <p className="mt-3.5 max-w-3xl whitespace-pre-line text-sm leading-relaxed text-neutral-700">
                   {row.message}
                 </p>
               </li>

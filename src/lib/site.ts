@@ -1,5 +1,6 @@
 export const site = {
   name: "Yas Beauty Allure",
+  foundingYear: 2019,
   phone: "+234 814 224 6407",
   phoneHref: "+2348142246407",
   whatsapp: "2348142246407",
@@ -11,6 +12,36 @@ export const site = {
     full: "Abuja studio · Nigeria",
   },
 };
+
+export function getCanonicalSiteUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, "");
+  if (configured && /^https?:\/\//i.test(configured)) {
+    return configured;
+  }
+  const prodHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim().replace(
+    /\/$/,
+    "",
+  );
+  if (prodHost) {
+    return `https://${prodHost.replace(/^https?:\/\//i, "")}`;
+  }
+  const previewHost = process.env.VERCEL_URL?.trim().replace(/\/$/, "");
+  if (previewHost) {
+    return `https://${previewHost.replace(/^https?:\/\//i, "")}`;
+  }
+  return "https://www.yasbeautyallure.com";
+}
+
+export function absoluteUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const base = getCanonicalSiteUrl();
+  return `${base}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+/** Safely serialize JSON-LD for `<script type="application/ld+json">` (prevents `</script>` XSS). */
+export function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
 
 export function whatsappHref(message: string, phone = site.whatsapp) {
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;

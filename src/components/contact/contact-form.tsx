@@ -35,8 +35,9 @@ export function ContactForm() {
   }
 
   return (
-    <section className={`${ui.panel}`}>
-      <h2 className={`${ui.sectionTitle} text-[clamp(1.75rem,3vw,2.25rem)]`}>
+    <section className="min-w-0 rounded-3xl border border-line bg-white p-6 sm:p-8">
+      <p className={ui.eyebrowPlain}>Studio Desk</p>
+      <h2 className="mt-3 font-sans text-2xl font-semibold tracking-[-0.025em] text-ink sm:text-3xl">
         Send a note
       </h2>
       <p className="mt-2 text-sm leading-relaxed text-neutral-600">
@@ -45,48 +46,69 @@ export function ContactForm() {
       </p>
 
       {sent ? (
-        <div className="mt-8 border border-neutral-200 bg-neutral-50 px-5 py-10 text-center">
-          <p className={`${ui.sectionTitle} text-[clamp(1.75rem,3vw,2.25rem)]`}>
-            Received
+        <div className="mt-8 rounded-2xl bg-paper-2 px-6 py-10 text-center">
+          <div
+            className="mx-auto flex size-12 items-center justify-center rounded-full bg-ink text-paper"
+            aria-hidden
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="size-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path
+                d="M5 13l4 4L19 7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
+          <p className="mt-5 font-sans text-2xl font-semibold tracking-[-0.025em] text-ink">
+            Note received
           </p>
-          <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-neutral-600">
-            We’ll reply to the email you left. For same-day help, message
+          <p className="mx-auto mt-2.5 max-w-sm text-sm leading-relaxed text-neutral-600">
+            We’ll reply to the email you left. For same-day help, message us on
             WhatsApp.
           </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <div className="mt-7 flex flex-wrap justify-center gap-3">
             <a
               href={whatsappHref(
                 "Hi Yas Beauty Allure — following up on my note.",
               )}
               target="_blank"
               rel="noopener noreferrer"
-              className={`${ui.btnPrimary}`}
+              className={`${ui.btnPrimary} group`}
             >
-              WhatsApp
+              <span>WhatsApp</span>
+              <span className={ui.ctaArrowCircle} aria-hidden>
+                →
+              </span>
             </a>
             <button
               type="button"
               onClick={() => setSent(false)}
-              className={`${ui.btnSecondary}`}
+              className={ui.btnSecondary}
             >
               Send another
             </button>
           </div>
         </div>
       ) : (
-        <form className="mt-8 space-y-5" onSubmit={onSubmit}>
+        <form className="mt-7 space-y-5" onSubmit={onSubmit}>
           <div className="grid gap-5 sm:grid-cols-2">
-            <label className={`${ui.fieldLabel}`}>
+            <label className={ui.fieldLabel}>
               Name
               <input
                 name="name"
                 required
                 autoComplete="name"
                 placeholder="Your name"
-                className={`${ui.fieldInput}`}
+                className={ui.fieldInput}
               />
             </label>
-            <label className={`${ui.fieldLabel}`}>
+            <label className={ui.fieldLabel}>
               Email
               <input
                 name="email"
@@ -94,24 +116,22 @@ export function ContactForm() {
                 required
                 autoComplete="email"
                 placeholder="you@email.com"
-                className={`${ui.fieldInput}`}
+                className={ui.fieldInput}
               />
             </label>
           </div>
-          <label className={`${ui.fieldLabel}`}>
+          <label className={ui.fieldLabel}>
             Phone{" "}
-            <span className="normal-case tracking-normal text-neutral-400">
-              (optional)
-            </span>
+            <span className="font-normal text-muted">(optional)</span>
             <input
               name="phone"
               type="tel"
               autoComplete="tel"
               placeholder={site.phone}
-              className={`${ui.fieldInput}`}
+              className={ui.fieldInput}
             />
           </label>
-          <label className={`${ui.fieldLabel}`}>
+          <label className={ui.fieldLabel}>
             Message
             <textarea
               name="message"
@@ -124,13 +144,25 @@ export function ContactForm() {
           </label>
 
           {error ? (
-            <p role="alert" className="text-sm text-red-600">
+            <p
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            >
               {error}
             </p>
           ) : null}
 
-          <button type="submit" disabled={pending} className={`${ui.btnPrimary} w-full`}>
-            {pending ? "Sending…" : "Send note"}
+          <button
+            type="submit"
+            disabled={pending}
+            className={`${ui.btnPrimary} group w-full`}
+          >
+            <span>{pending ? "Sending…" : "Send note"}</span>
+            {!pending ? (
+              <span className={ui.ctaArrowCircle} aria-hidden>
+                →
+              </span>
+            ) : null}
           </button>
         </form>
       )}

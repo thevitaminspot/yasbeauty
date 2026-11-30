@@ -28,7 +28,10 @@ export function Modal({
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -66,7 +69,7 @@ export function Modal({
       <button
         type="button"
         aria-label="Close dialog"
-        className="animate-backdrop-in absolute inset-0 bg-black/40 backdrop-blur-[2px]"
+        className="animate-backdrop-in absolute inset-0 bg-ink/45 backdrop-blur-sm"
         onClick={onClose}
       />
       <div
@@ -75,25 +78,28 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`animate-modal-in relative z-10 flex max-h-[min(92vh,760px)] w-full flex-col border border-neutral-200 bg-white outline-none ${sizeClass[size]}`}
+        className={`animate-modal-in relative z-10 flex max-h-[min(92vh,760px)] w-full flex-col overflow-hidden rounded-3xl border border-line bg-white shadow-2xl outline-none ${sizeClass[size]}`}
       >
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-neutral-100 px-5 py-4 sm:px-6">
-          <h2 id={titleId} className="font-serif text-2xl italic text-black">
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-6 py-4 sm:px-7 sm:py-5">
+          <h2
+            id={titleId}
+            className="font-sans text-xl font-semibold tracking-[-0.02em] text-ink"
+          >
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="mt-1 text-[11px] font-medium uppercase tracking-[0.2em] text-neutral-500 transition hover:text-black"
+            className="inline-flex min-h-9 items-center rounded-full border border-line bg-paper-2 px-3.5 py-1.5 text-xs font-medium text-neutral-700 transition hover:border-ink hover:bg-ink hover:text-paper"
           >
             Close
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 sm:px-7 sm:py-6">
           {children}
         </div>
         {footer ? (
-          <div className="shrink-0 border-t border-neutral-100 px-5 py-4 sm:px-6">
+          <div className="shrink-0 border-t border-line bg-paper-2/50 px-6 py-4 sm:px-7">
             {footer}
           </div>
         ) : null}

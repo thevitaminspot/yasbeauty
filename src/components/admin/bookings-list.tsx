@@ -3,7 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { setBookingStatus } from "@/actions/admin";
-import { adminField, adminPrimaryBtn } from "@/components/admin/form-styles";
+import {
+  adminField,
+  adminGhostBtn,
+  adminPillTab,
+  adminPillTabActive,
+  adminPillTabIdle,
+  adminPrimaryBtn,
+} from "@/components/admin/form-styles";
 import { PaginatedTableWrap } from "@/components/admin/paginated-table-wrap";
 import { AdminEmptyState, AdminPanel } from "@/components/admin/ui";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -14,6 +21,7 @@ import {
   type BookingQueue,
 } from "@/lib/admin-bookings";
 import type { BookingRequest } from "@/lib/bookings-store";
+import { formatNaira } from "@/lib/format";
 
 function formatWhen(iso: string) {
   try {
@@ -39,6 +47,19 @@ function statusLabel(status: BookingRequest["status"]) {
       return "Done";
     case "cancelled":
       return "Cancelled";
+  }
+}
+
+function statusPillClass(status: BookingRequest["status"]) {
+  switch (status) {
+    case "pending":
+      return "border-ink bg-ink text-paper";
+    case "confirmed":
+      return "border-line-strong bg-paper-2 text-ink";
+    case "completed":
+      return "border-line bg-white text-neutral-700";
+    case "cancelled":
+      return "border-line bg-paper-2/60 text-muted";
   }
 }
 
@@ -68,9 +89,13 @@ function BookingActions({ row }: { row: BookingRequest }) {
 
   if (row.status === "cancelled" || row.status === "completed") {
     return (
-      <p className="text-[11px] uppercase tracking-[0.14em] text-neutral-400">
+      <span
+        className={`inline-flex shrink-0 items-center rounded-full border px-3 py-1 text-xs font-medium ${statusPillClass(
+          row.status,
+        )}`}
+      >
         {statusLabel(row.status)}
-      </p>
+      </span>
     );
   }
 
@@ -81,7 +106,7 @@ function BookingActions({ row }: { row: BookingRequest }) {
           type="button"
           disabled={pending}
           onClick={() => setStatus("confirmed")}
-          className={adminPrimaryBtn}
+          className={`${adminPrimaryBtn} px-4 py-2`}
         >
           {pending ? "Saving…" : "Confirm booking"}
         </button>
@@ -90,7 +115,7 @@ function BookingActions({ row }: { row: BookingRequest }) {
           type="button"
           disabled={pending}
           onClick={() => setStatus("completed")}
-          className={adminPrimaryBtn}
+          className={`${adminPrimaryBtn} px-4 py-2`}
         >
           {pending
             ? "Saving…"
@@ -106,12 +131,14 @@ function BookingActions({ row }: { row: BookingRequest }) {
           setError("");
           setCancelOpen(true);
         }}
-        className="text-xs text-neutral-400 underline-offset-2 hover:text-red-700 hover:underline disabled:opacity-50"
+        className={`${adminGhostBtn} px-4 py-2 text-neutral-600 hover:border-red-700 hover:bg-red-50 hover:text-red-700`}
       >
         Cancel
       </button>
       {error && !cancelOpen ? (
-        <span className="text-xs text-red-700">{error}</span>
+        <span className="w-full text-xs text-red-700" role="alert">
+          {error}
+        </span>
       ) : null}
       <ConfirmDialog
         open={cancelOpen}
@@ -124,9 +151,9 @@ function BookingActions({ row }: { row: BookingRequest }) {
         title="Cancel this booking?"
         detail={
           <>
-            <p className="font-medium text-black">{row.name}</p>
+            <p className="font-medium text-ink">{row.name}</p>
             <p className="mt-1">{row.serviceName}</p>
-            <p className="mt-1 text-neutral-500">
+            <p className="mt-1 text-muted">
               Prefers {row.preferredDate} · {row.preferredTime}
             </p>
           </>
@@ -206,34 +233,40 @@ export function BookingsList({
   const pagination = usePaginatedList(visible, `${queue}:${query}`);
 
   return (
-    <div className="space-y-3">
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search guest, email, or service…"
-        className={`${adminField} mt-0 w-full max-w-sm`}
-      />
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          {tabs.map((tab) => {
+            const active = queue === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setQueue(tab.id)}
+                className={`${adminPillTab} ${
+                  active ? adminPillTabActive : adminPillTabIdle
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`tabular-nums ${
+                    active ? "text-paper/75" : "text-muted"
+                  }`}
+                >
+                  {counts[tab.id]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-neutral-200 pb-3">
-        {tabs.map((tab) => {
-          const active = queue === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setQueue(tab.id)}
-              className={`px-3 py-1.5 text-[11px] uppercase tracking-[0.14em] transition ${
-                active
-                  ? "border border-black bg-black text-white"
-                  : "border border-neutral-300 text-neutral-600 hover:border-black hover:text-black"
-              }`}
-            >
-              {tab.label}
-              <span className="ml-1.5 opacity-70">{counts[tab.id]}</span>
-            </button>
-          );
-        })}
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search guest, email, or service…"
+          className={`${adminField} mt-0 w-full sm:max-w-xs`}
+        />
       </div>
 
       {visible.length === 0 ? (
@@ -249,51 +282,95 @@ export function BookingsList({
           pagination={pagination.tablePaginationProps("bookings")}
           scroll={false}
         >
-          <ul className="divide-y divide-neutral-100">
+          <ul className="divide-y divide-line/70">
             {pagination.visible.map((row) => {
               const overdue = isOverdueBooking(
                 row.status,
                 row.preferredDate,
                 row.preferredTime,
               );
+              const isFocused = focusId === row.id;
               return (
                 <li
                   key={row.id}
                   id={`booking-${row.id}`}
-                  className={`px-5 py-4 ${
-                    focusId === row.id
-                      ? "bg-amber-50/80 ring-1 ring-inset ring-amber-200"
-                      : ""
-                  }`}
+                  className={
+                    isFocused
+                      ? "p-2.5 sm:p-3"
+                      : "px-5 py-5 transition-colors hover:bg-paper-2/50 sm:px-6"
+                  }
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-medium text-black">{row.serviceName}</p>
-                      <p className="mt-1 text-sm text-neutral-600">
-                        {row.name} · {row.phone}
-                        {row.email ? ` · ${row.email}` : ""}
-                      </p>
-                      <p className="mt-1 text-sm text-neutral-500">
-                        Prefers {row.preferredDate} · {row.preferredTime}
-                        {overdue ? (
-                          <span className="ml-2 text-amber-800">Overdue</span>
-                        ) : null}
-                      </p>
-                      {row.depositAmount > 0 ? (
-                        <p className="mt-2 text-sm text-neutral-600">
-                          Deposit ₦
-                          {(row.depositAmount / 100).toLocaleString("en-NG")} ·{" "}
-                          {row.depositPaid ? "Paid" : "Unpaid"}
+                  <div
+                    className={`flex flex-wrap items-start justify-between gap-4 ${
+                      isFocused
+                        ? "rounded-xl bg-paper-2 px-4 py-4 ring-1 ring-ink/15"
+                        : ""
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-sans text-base font-semibold tracking-[-0.02em] text-ink">
+                          {row.serviceName}
                         </p>
-                      ) : null}
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${statusPillClass(
+                            row.status,
+                          )}`}
+                        >
+                          {statusLabel(row.status)}
+                        </span>
+                        {overdue ? (
+                          <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-900">
+                            Overdue
+                          </span>
+                        ) : null}
+                        {row.depositPaid || row.depositAmount > 0 ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-line bg-paper-2 px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-ink">
+                            <span>
+                              {row.depositPaid
+                                ? "Deposit paid"
+                                : "Deposit unpaid"}
+                            </span>
+                            {row.depositAmount > 0 ? (
+                              <>
+                                <span className="text-muted">·</span>
+                                <span>
+                                  {formatNaira(row.depositAmount / 100)}
+                                </span>
+                              </>
+                            ) : null}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <p className="mt-2 text-sm text-ink">
+                        <span className="font-medium">{row.name}</span>
+                        <span className="text-muted">
+                          {" "}
+                          · <span className="tabular-nums">{row.phone}</span>
+                          {row.email ? ` · ${row.email}` : ""}
+                        </span>
+                      </p>
+
+                      <p className="mt-1 text-sm text-neutral-600">
+                        Prefers{" "}
+                        <span className="font-medium tabular-nums text-ink">
+                          {row.preferredDate}
+                        </span>{" "}
+                        ·{" "}
+                        <span className="font-medium tabular-nums text-ink">
+                          {row.preferredTime}
+                        </span>
+                      </p>
+
                       {row.notes ? (
-                        <p className="mt-2 text-sm text-neutral-600">
+                        <p className="mt-2.5 max-w-2xl rounded-xl border border-line bg-paper-2/70 px-3.5 py-2 text-sm leading-relaxed text-neutral-700">
                           {row.notes}
                         </p>
                       ) : null}
-                      <p className="mt-2 text-[11px] uppercase tracking-[0.14em] text-neutral-400">
-                        {statusLabel(row.status)} · requested{" "}
-                        {formatWhen(row.createdAt)}
+
+                      <p className="mt-2.5 text-xs tabular-nums text-muted">
+                        Requested {formatWhen(row.createdAt)}
                       </p>
                     </div>
                     <BookingActions row={row} />

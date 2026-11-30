@@ -12,14 +12,14 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
         <CatalogPriceSync />
         <Suspense
           fallback={
-            <header className="sticky top-0 z-50 border-b border-white/10 bg-black px-4 py-4 md:px-8">
-              <div className="mx-auto h-10 max-w-7xl bg-white/10" />
+            <header className="sticky top-0 z-50 border-b border-line bg-white/95 px-4 py-4 backdrop-blur-md lg:px-10">
+              <div className="mx-auto h-10 max-w-[1340px] rounded-full bg-paper-2" />
             </header>
           }
         >
           <SiteHeader />
         </Suspense>
-        <main className="min-w-0 flex-1">{children}</main>
+        <main className="min-w-0 flex-1 bg-paper">{children}</main>
         <SiteFooter />
       </CookieConsentProvider>
     </CartProvider>

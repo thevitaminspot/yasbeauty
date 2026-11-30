@@ -1,6 +1,6 @@
 import { BookingFlow } from "@/components/booking/booking-flow";
 import { getServices } from "@/lib/studio-services";
-import { readTrainingSettings } from "@/lib/training-store";
+import { getCachedTrainingSettings } from "@/lib/training-store";
 
 export async function BookPanel({
   initialServiceSlug,
@@ -9,7 +9,7 @@ export async function BookPanel({
 }) {
   const [services, trainingSettings] = await Promise.all([
     getServices(),
-    readTrainingSettings(),
+    getCachedTrainingSettings(),
   ]);
   return (
     <BookingFlow

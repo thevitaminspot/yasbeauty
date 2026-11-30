@@ -1,5 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
+import { unstable_cache } from "next/cache";
 import { readFile, writeFile } from "fs/promises";
 import { getDb, isDatabaseConfigured } from "@/db";
 import { deliverySettings as deliveryTable } from "@/db/schema";
@@ -104,6 +105,12 @@ export async function readDeliverySettings(): Promise<DeliverySettings> {
   }
   return readDeliveryFile();
 }
+
+export const getCachedDeliverySettings = unstable_cache(
+  () => readDeliverySettings(),
+  ["yasbeauty-delivery-settings-v1"],
+  { tags: ["studio-delivery"], revalidate: 300 },
+);
 
 export async function writeDeliverySettings(
   settings: DeliverySettings,

@@ -13,8 +13,8 @@ function verifyPaystackSignature(rawBody: string, signature: string | null) {
     return false;
   }
   const hash = createHmac("sha512", secret).update(rawBody).digest("hex");
-  const a = Buffer.from(hash);
-  const b = Buffer.from(signature.trim());
+  const a = Buffer.from(hash, "utf8");
+  const b = Buffer.from(signature.trim().toLowerCase(), "utf8");
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
@@ -83,5 +83,8 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({ received: true });
+  return NextResponse.json(
+    { received: true },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }

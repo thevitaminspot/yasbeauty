@@ -8,6 +8,9 @@ import {
 } from "@/lib/paystack";
 import { enforceRateLimitAsync } from "@/lib/rate-limit";
 
+const PAYSTACK_REF_RE = /^[A-Za-z0-9._-]{4,128}$/;
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store, max-age=0" };
+
 export async function GET(request: Request) {
   const limited = await enforceRateLimitAsync(request, "verify");
   if (limited) return limited;
@@ -15,14 +18,17 @@ export async function GET(request: Request) {
   if (!isPaystackConfigured()) {
     return NextResponse.json(
       { error: "Payment verification isn't available right now." },
-      { status: 503 },
+      { status: 503, headers: NO_STORE_HEADERS },
     );
   }
 
   const { searchParams } = new URL(request.url);
   const reference = searchParams.get("reference")?.trim() ?? "";
-  if (!reference || reference.length > 128) {
-    return NextResponse.json({ error: "Missing reference" }, { status: 400 });
+  if (!PAYSTACK_REF_RE.test(reference)) {
+    return NextResponse.json(
+      { error: "Invalid payment reference" },
+      { status: 400, headers: NO_STORE_HEADERS },
+    );
   }
 
   try {
@@ -80,32 +86,37 @@ export async function GET(request: Request) {
       }
     }
 
-    return NextResponse.json({
-      status: payStatus,
-      reference: result.data.reference,
-      amount: result.data.amount,
-      currency: result.data.currency,
-      kind: kind === "booking_deposit" ? "booking_deposit" : "order",
-      bookingId:
-        kind === "booking_deposit" ? String(meta.booking_id ?? "") : undefined,
-      ...(payStatus !== "success"
-        ? {
-            error:
-              payStatus === "abandoned"
-                ? "Payment was abandoned before completion."
-                : payStatus === "failed"
-                  ? "Payment was not successful."
-                  : payStatus === "reversed"
-                    ? "Payment was reversed."
-                    : undefined,
-          }
-        : {}),
-    });
+    return NextResponse.json(
+      {
+        status: payStatus,
+        reference: result.data.reference,
+        amount: result.data.amount,
+        currency: result.data.currency,
+        kind: kind === "booking_deposit" ? "booking_deposit" : "order",
+        bookingId:
+          kind === "booking_deposit"
+            ? String(meta.booking_id ?? "")
+            : undefined,
+        ...(payStatus !== "success"
+          ? {
+              error:
+                payStatus === "abandoned"
+                  ? "Payment was abandoned before completion."
+                  : payStatus === "failed"
+                    ? "Payment was not successful."
+                    : payStatus === "reversed"
+                      ? "Payment was reversed."
+                      : undefined,
+            }
+          : {}),
+      },
+      { headers: NO_STORE_HEADERS },
+    );
   } catch (error) {
     console.error("[paystack] verify failed:", error);
     return NextResponse.json(
       { error: "Verification failed. Please try again." },
-      { status: 502 },
+      { status: 502, headers: NO_STORE_HEADERS },
     );
   }
 }

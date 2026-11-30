@@ -1,18 +1,24 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CheckoutCompleteContent } from "@/app/(store)/checkout/complete/complete-content";
 import { Spinner } from "@/components/ui/spinner";
 import { ui } from "@/lib/ui";
 
+export const metadata: Metadata = {
+  title: "Order Confirmation",
+  robots: { index: false, follow: false },
+};
+
 function CompleteFallback() {
   return (
     <div className={ui.pageShellNarrow}>
-      <Spinner className="mx-auto h-8 w-8 text-black" label="Loading" />
-      <p className="mt-6 text-[11px] font-medium uppercase tracking-[0.22em] text-neutral-500">
-        Verifying payment
-      </p>
-      <p className="mt-3 text-sm text-neutral-600">
-        Confirming your payment with Paystack…
-      </p>
+      <div className="mx-auto max-w-lg rounded-3xl border border-line bg-white p-8 text-center sm:p-10">
+        <Spinner className="mx-auto h-8 w-8 text-ink" label="Loading" />
+        <p className={`${ui.eyebrowPlain} mt-6`}>Verifying payment</p>
+        <p className="mt-2.5 text-sm text-neutral-600">
+          Confirming your payment with Paystack…
+        </p>
+      </div>
     </div>
   );
 }

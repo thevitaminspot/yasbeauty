@@ -39,6 +39,12 @@ function formatBlocked(date: string) {
   }
 }
 
+const compactBtn =
+  "inline-flex items-center justify-center rounded-full border border-line-strong bg-white px-3.5 py-1.5 text-xs font-medium tracking-[-0.01em] text-ink transition hover:border-ink hover:bg-paper-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45";
+
+const compactDangerBtn =
+  "inline-flex items-center justify-center rounded-full border border-line-strong bg-white px-3.5 py-1.5 text-xs font-medium tracking-[-0.01em] text-neutral-600 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45";
+
 export function AvailabilityManager({
   availability,
   blocked,
@@ -52,6 +58,7 @@ export function AvailabilityManager({
   const [slots, setSlots] = useState<TimeSlot[]>(availability.slots);
   const [blockForm, setBlockForm] = useState({ date: "", reason: "" });
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
   const blockedPagination = usePaginatedList(blocked, String(blocked.length));
 
   function toggleDay(index: number) {
@@ -60,10 +67,11 @@ export function AvailabilityManager({
 
   function saveSchedule() {
     setMessage("");
+    setError("");
     start(async () => {
       const result = await saveWeeklyAvailability(openWeekdays, slots);
       if (!result.ok) {
-        setMessage(result.error);
+        setError(result.error);
         return;
       }
       setMessage("Weekly hours and slots saved.");
@@ -88,10 +96,11 @@ export function AvailabilityManager({
   function submitBlock(e: React.FormEvent) {
     e.preventDefault();
     setMessage("");
+    setError("");
     start(async () => {
       const result = await blockDate(blockForm.date, blockForm.reason);
       if (!result.ok) {
-        setMessage(result.error);
+        setError(result.error);
         return;
       }
       setBlockForm({ date: "", reason: "" });
@@ -102,10 +111,11 @@ export function AvailabilityManager({
 
   function removeBlocked(id: string) {
     setMessage("");
+    setError("");
     start(async () => {
       const result = await unblockDate(id);
       if (!result.ok) {
-        setMessage(result.error);
+        setError(result.error);
         return;
       }
       setMessage("Date unblocked.");
@@ -114,25 +124,49 @@ export function AvailabilityManager({
   }
 
   return (
-    <div className="space-y-10">
-      {message ? <p className="text-sm text-neutral-700">{message}</p> : null}
+    <div className="space-y-8">
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+        >
+          {error}
+        </p>
+      ) : null}
+      {message ? (
+        <p
+          role="status"
+          className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink"
+        >
+          {message}
+        </p>
+      ) : null}
 
       <AdminSection title="Weekly schedule">
-        <AdminPanel className="p-5 md:p-6">
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <AdminPanel className="p-5 sm:p-6">
+          <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {openWeekdays.map((open, index) => (
               <li key={weekdayLabel(index)}>
                 <button
                   type="button"
+                  aria-pressed={open}
                   onClick={() => toggleDay(index)}
-                  className={`w-full border px-4 py-3 text-left text-sm transition ${
+                  className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3.5 text-left transition ${
                     open
-                      ? "border-black bg-black text-white"
-                      : "border-neutral-300 text-neutral-500"
+                      ? "border-ink bg-ink text-paper"
+                      : "border-line bg-white text-muted hover:border-ink hover:text-ink"
                   }`}
                 >
-                  <span className="block font-medium">{weekdayLabel(index)}</span>
-                  <span className="mt-1 block text-[10px] uppercase tracking-[0.16em]">
+                  <span className="font-sans text-sm font-semibold tracking-[-0.01em]">
+                    {weekdayLabel(index)}
+                  </span>
+                  <span
+                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                      open
+                        ? "bg-white/15 text-paper"
+                        : "border border-line bg-paper-2 text-muted"
+                    }`}
+                  >
                     {open ? "Open" : "Closed"}
                   </span>
                 </button>
@@ -140,36 +174,54 @@ export function AvailabilityManager({
             ))}
           </ul>
 
-          <div className="mt-8">
-            <p className={adminLabel}>Preferred time slots</p>
-            <ul className="mt-3 space-y-2">
-              {slots.map((slot, index) => (
-                <li key={`slot-${index}`} className="flex flex-wrap gap-2">
-                  <input
-                    className={`${adminField} mt-0 max-w-[8rem]`}
-                    value={slot.id}
-                    placeholder="16:30"
-                    onChange={(e) => updateSlot(index, { id: e.target.value })}
-                  />
-                  <input
-                    className={`${adminField} mt-0 min-w-[10rem] flex-1`}
-                    value={slot.label}
-                    placeholder="4:30 PM"
-                    onChange={(e) =>
-                      updateSlot(index, { label: e.target.value })
-                    }
-                  />
-                  <button
-                    type="button"
-                    className={adminGhostBtn}
-                    onClick={() => removeSlot(index)}
+          <div className="mt-8 border-t border-line pt-6">
+            <div>
+              <h3 className="font-sans text-sm font-semibold tracking-[-0.01em] text-ink">
+                Preferred time slots
+              </h3>
+              <p className="mt-1 text-xs text-muted">
+                24-hour slot ID and display label shown during booking.
+              </p>
+            </div>
+            {slots.length === 0 ? (
+              <p className="mt-4 rounded-xl border border-dashed border-line-strong bg-paper-2/50 px-4 py-6 text-center text-sm text-muted">
+                No time slots yet. Add a slot below.
+              </p>
+            ) : (
+              <ul className="mt-4 space-y-2.5">
+                {slots.map((slot, index) => (
+                  <li
+                    key={`slot-${index}`}
+                    className="flex flex-wrap items-center gap-2.5 rounded-xl border border-line bg-paper-2/40 p-2.5"
                   >
-                    Remove
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-4 flex flex-wrap gap-2">
+                    <input
+                      aria-label={`Slot ${index + 1} time value`}
+                      className={`${adminField} mt-0! max-w-[8rem] tabular-nums`}
+                      value={slot.id}
+                      placeholder="16:30"
+                      onChange={(e) => updateSlot(index, { id: e.target.value })}
+                    />
+                    <input
+                      aria-label={`Slot ${index + 1} display label`}
+                      className={`${adminField} mt-0! min-w-[10rem] flex-1`}
+                      value={slot.label}
+                      placeholder="4:30 PM"
+                      onChange={(e) =>
+                        updateSlot(index, { label: e.target.value })
+                      }
+                    />
+                    <button
+                      type="button"
+                      className={compactDangerBtn}
+                      onClick={() => removeSlot(index)}
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="mt-5 flex flex-wrap items-center gap-2.5">
               <button type="button" className={adminGhostBtn} onClick={addSlot}>
                 Add slot
               </button>
@@ -187,10 +239,10 @@ export function AvailabilityManager({
       </AdminSection>
 
       <AdminSection title="Block a date">
-        <AdminPanel className="p-5 md:p-6">
+        <AdminPanel className="p-5 sm:p-6">
           <form
             onSubmit={submitBlock}
-            className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end"
+            className="flex flex-col gap-3.5 sm:flex-row sm:flex-wrap sm:items-end"
           >
             <label className={adminLabel}>
               Date
@@ -236,24 +288,24 @@ export function AvailabilityManager({
             pagination={blockedPagination.tablePaginationProps("blocked dates")}
             scroll={false}
           >
-            <ul className="divide-y divide-neutral-100">
+            <ul className="divide-y divide-line/70">
               {blockedPagination.visible.map((row) => (
                 <li
                   key={row.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm"
+                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition hover:bg-paper-2/40"
                 >
                   <div>
-                    <p className="font-medium text-black">
+                    <p className="font-sans text-sm font-semibold tracking-[-0.01em] text-ink">
                       {formatBlocked(row.date)}
                     </p>
                     {row.reason ? (
-                      <p className="mt-1 text-neutral-500">{row.reason}</p>
+                      <p className="mt-0.5 text-xs text-muted">{row.reason}</p>
                     ) : null}
                   </div>
                   <button
                     type="button"
                     disabled={pending}
-                    className={adminGhostBtn}
+                    className={compactBtn}
                     onClick={() => removeBlocked(row.id)}
                   >
                     Unblock

@@ -10,8 +10,8 @@ export type { StudioService } from "@/lib/services";
 
 export const getServices = unstable_cache(
   () => readServices(),
-  ["yasbeauty-studio-services-v6"],
-  { tags: ["catalog-services"] },
+  ["yasbeauty-studio-services-v10"],
+  { tags: ["catalog-services"], revalidate: 300 },
 );
 
 export async function getServiceBySlug(

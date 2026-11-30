@@ -71,6 +71,12 @@ function fromService(service: StudioService): Draft {
   };
 }
 
+const compactBtn =
+  "inline-flex items-center justify-center rounded-full border border-line-strong bg-white px-3.5 py-1.5 text-xs font-medium tracking-[-0.01em] text-ink transition hover:border-ink hover:bg-paper-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45";
+
+const compactDangerBtn =
+  "inline-flex items-center justify-center rounded-full border border-line-strong bg-white px-3.5 py-1.5 text-xs font-medium tracking-[-0.01em] text-neutral-600 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45";
+
 export function ServicesManager({ services }: { services: StudioService[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -164,14 +170,22 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search services…"
-          className={`${adminField} mt-0 w-full max-w-sm`}
+          aria-label="Search services"
+          className={`${adminField} mt-0! w-full max-w-sm`}
         />
         <button type="button" onClick={openCreate} className={adminPrimaryBtn}>
           Add service
         </button>
       </div>
 
-      {message ? <p className="text-sm text-neutral-700">{message}</p> : null}
+      {message ? (
+        <p
+          role="status"
+          className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink"
+        >
+          {message}
+        </p>
+      ) : null}
 
       <Modal
         open={Boolean(draft)}
@@ -261,7 +275,7 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
                   setDraft({ ...draft, wasPrice: digitsOnly(e.target.value) })
                 }
               />
-              <span className="mt-1 block text-[11px] font-normal normal-case tracking-normal text-neutral-500">
+              <span className="mt-1.5 block text-[11px] font-normal normal-case tracking-normal text-muted">
                 Old price shown struck through. Must be higher than From price.
               </span>
             </label>
@@ -278,7 +292,7 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
                   setDraft({ ...draft, deposit: digitsOnly(e.target.value) })
                 }
               />
-              <span className="mt-1 block text-[11px] font-normal normal-case tracking-normal text-neutral-500">
+              <span className="mt-1.5 block text-[11px] font-normal normal-case tracking-normal text-muted">
                 Charged to hold the booking. Leave blank for defaults.
               </span>
             </label>
@@ -301,9 +315,10 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
                 }
               />
             </label>
-            <label className="flex items-center gap-2 text-sm text-neutral-700">
+            <label className="flex items-center gap-2.5 rounded-xl border border-line bg-paper-2/60 px-3.5 py-2.5 text-sm font-medium text-ink transition hover:border-line-strong md:col-span-2">
               <input
                 type="checkbox"
+                className="h-4 w-4 rounded border-line-strong accent-ink"
                 checked={draft.featured}
                 onChange={(e) =>
                   setDraft({ ...draft, featured: e.target.checked })
@@ -312,7 +327,10 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
               Featured on homepage
             </label>
             {formError ? (
-              <p className="md:col-span-2 text-sm text-red-600" role="alert">
+              <p
+                className="md:col-span-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+                role="alert"
+              >
                 {formError}
               </p>
             ) : null}
@@ -326,13 +344,13 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
         </AdminPanel>
       ) : (
         <PaginatedTableWrap pagination={pagination.tablePaginationProps("services")}>
-          <ul className="divide-y divide-neutral-100">
+          <ul className="divide-y divide-line/70">
             {pagination.visible.map((service) => (
               <li
                 key={service.id}
-                className="flex flex-wrap items-center gap-4 px-5 py-4"
+                className="flex flex-wrap items-center gap-4 px-5 py-4 transition hover:bg-paper-2/40"
               >
-                <div className="relative h-14 w-14 shrink-0 overflow-hidden bg-neutral-100">
+                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-line bg-paper-2">
                   <Image
                     src={service.image}
                     alt=""
@@ -342,18 +360,37 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
                   />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium">{service.name}</p>
-                  <p className="mt-0.5 text-sm text-neutral-500">
-                    {service.duration} ·{" "}
-                    <ServicePrice service={service} prefix="from " /> · deposit{" "}
-                    {formatNaira(bookingDepositNaira(service))}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate font-sans text-sm font-semibold tracking-[-0.01em] text-ink">
+                      {service.name}
+                    </p>
+                    {service.featured ? (
+                      <span className="inline-flex items-center rounded-full border border-line bg-paper-2 px-2 py-0.5 text-[11px] font-medium text-neutral-600">
+                        Featured
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums text-muted">
+                    <span>{service.duration}</span>
+                    <span aria-hidden className="text-neutral-300">
+                      ·
+                    </span>
+                    <ServicePrice
+                      service={service}
+                      prefix="from "
+                      className="font-medium text-ink"
+                    />
+                    <span aria-hidden className="text-neutral-300">
+                      ·
+                    </span>
+                    <span>Deposit {formatNaira(bookingDepositNaira(service))}</span>
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={pending}
-                    className={adminGhostBtn}
+                    className={compactBtn}
                     onClick={() => openEdit(service)}
                   >
                     Edit
@@ -361,7 +398,7 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
                   <button
                     type="button"
                     disabled={pending}
-                    className={adminGhostBtn}
+                    className={compactDangerBtn}
                     onClick={() => {
                       setDeleteError("");
                       setDeleteTarget(service);
@@ -390,8 +427,8 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
         detail={
           deleteTarget ? (
             <>
-              <p className="font-medium text-black">{deleteTarget.name}</p>
-              <p className="mt-1 text-neutral-500">
+              <p className="font-medium text-ink">{deleteTarget.name}</p>
+              <p className="mt-1 text-xs tabular-nums text-muted">
                 {deleteTarget.duration} ·{" "}
                 <ServicePrice service={deleteTarget} prefix="from " />
               </p>

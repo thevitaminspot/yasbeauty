@@ -22,6 +22,12 @@ import {
   type DeliverySettings,
 } from "@/lib/delivery-types";
 
+const compactBtn =
+  "inline-flex items-center justify-center rounded-full border border-line-strong bg-white px-3.5 py-1.5 text-xs font-medium tracking-[-0.01em] text-ink transition hover:border-ink hover:bg-paper-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45";
+
+const compactDangerBtn =
+  "inline-flex items-center justify-center rounded-full border border-line-strong bg-white px-3.5 py-1.5 text-xs font-medium tracking-[-0.01em] text-neutral-600 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45";
+
 export function DeliveryManager({
   initial,
 }: {
@@ -42,6 +48,7 @@ export function DeliveryManager({
       : "";
   });
   const [error, setError] = useState("");
+  const [editError, setEditError] = useState("");
   const [query, setQuery] = useState("");
   const [newArea, setNewArea] = useState({ name: "", price: "3000" });
   const [outOfAbujaDraft, setOutOfAbujaDraft] = useState(
@@ -74,6 +81,7 @@ export function DeliveryManager({
 
   function openEdit(area: AbujaArea) {
     setError("");
+    setEditError("");
     setEditDraft({
       id: area.id,
       name: area.name,
@@ -81,11 +89,16 @@ export function DeliveryManager({
     });
   }
 
+  function closeEdit() {
+    setEditError("");
+    setEditDraft(null);
+  }
+
   function saveEdit() {
     if (!editDraft) return;
     const name = editDraft.name.trim();
     if (!name) {
-      setError("Area name is required.");
+      setEditError("Area name is required.");
       return;
     }
     const duplicate = settings.abujaAreas.some(
@@ -94,9 +107,10 @@ export function DeliveryManager({
         a.name.toLowerCase() === name.toLowerCase(),
     );
     if (duplicate) {
-      setError("That area name is already used.");
+      setEditError("That area name is already used.");
       return;
     }
+    setEditError("");
     setError("");
     setSettings((prev) => ({
       ...prev,
@@ -118,7 +132,7 @@ export function DeliveryManager({
       ...prev,
       abujaAreas: prev.abujaAreas.filter((area) => area.id !== id),
     }));
-    if (editDraft?.id === id) setEditDraft(null);
+    if (editDraft?.id === id) closeEdit();
   }
 
   function addArea() {
@@ -180,10 +194,20 @@ export function DeliveryManager({
   }
 
   return (
-    <div className="space-y-8">
-      {message ? <p className="text-sm text-neutral-700">{message}</p> : null}
+    <div className="space-y-6">
+      {message ? (
+        <p
+          role="status"
+          className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink"
+        >
+          {message}
+        </p>
+      ) : null}
       {error ? (
-        <p className="text-sm text-red-600" role="alert">
+        <p
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          role="alert"
+        >
           {error}
         </p>
       ) : null}
@@ -194,10 +218,10 @@ export function DeliveryManager({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search Abuja areas…"
-          className={`${adminField} mt-0 w-full max-w-sm`}
+          className={`${adminField} mt-0! w-full max-w-sm`}
           aria-label="Search Abuja areas"
         />
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button type="button" className={adminGhostBtn} onClick={fillMajors}>
             Fill major areas
           </button>
@@ -212,8 +236,13 @@ export function DeliveryManager({
         </div>
       </div>
 
-      <AdminPanel className="p-5 md:p-6">
-        <h2 className="font-serif text-2xl italic">Add Abuja area</h2>
+      <AdminPanel className="p-5 sm:p-6">
+        <h2 className="font-sans text-lg font-semibold tracking-[-0.02em] text-ink">
+          Add Abuja area
+        </h2>
+        <p className="mt-1 text-xs text-muted">
+          Add a neighbourhood and its delivery fee, then save delivery prices.
+        </p>
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <label className={`${adminLabel} min-w-[12rem] flex-1`}>
             Area name
@@ -268,34 +297,36 @@ export function DeliveryManager({
         >
           <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-neutral-200 bg-neutral-50 text-[11px] font-medium uppercase tracking-[0.16em] text-neutral-500">
+              <tr className="border-b border-line bg-paper-2/70 text-xs font-medium text-muted">
                 <th className="px-5 py-3.5 font-medium">Area</th>
-                <th className="px-4 py-3.5 font-medium">Fee (₦)</th>
-                <th className="px-5 py-3.5 font-medium text-right">Actions</th>
+                <th className="px-5 py-3.5 font-medium">Fee (₦)</th>
+                <th className="px-5 py-3.5 text-right font-medium">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-line/70">
               {pagination.visible.map((area) => (
                 <tr
                   key={area.id}
-                  className="border-b border-neutral-100 align-middle last:border-b-0"
+                  className="align-middle transition hover:bg-paper-2/40"
                 >
-                  <td className="px-5 py-3.5 font-medium">{area.name}</td>
-                  <td className="px-4 py-3.5 tabular-nums text-neutral-700">
+                  <td className="px-5 py-3.5 font-medium text-ink">
+                    {area.name}
+                  </td>
+                  <td className="px-5 py-3.5 tabular-nums text-neutral-700">
                     {formatNaira(area.price)}
                   </td>
                   <td className="px-5 py-3.5">
                     <div className="flex flex-wrap justify-end gap-2">
                       <button
                         type="button"
-                        className={adminGhostBtn}
+                        className={compactBtn}
                         onClick={() => openEdit(area)}
                       >
                         Edit
                       </button>
                       <button
                         type="button"
-                        className={adminGhostBtn}
+                        className={compactDangerBtn}
                         onClick={() => removeArea(area.id)}
                       >
                         Delete
@@ -311,14 +342,14 @@ export function DeliveryManager({
 
       <Modal
         open={Boolean(editDraft)}
-        onClose={() => setEditDraft(null)}
+        onClose={closeEdit}
         title="Edit area"
         footer={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
               className={adminGhostBtn}
-              onClick={() => setEditDraft(null)}
+              onClick={closeEdit}
             >
               Cancel
             </button>
@@ -361,13 +392,26 @@ export function DeliveryManager({
                 }
               />
             </label>
+            {editError ? (
+              <p
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+              >
+                {editError}
+              </p>
+            ) : null}
           </div>
         ) : null}
       </Modal>
 
-      <AdminPanel className="p-5 md:p-6">
-        <h2 className="font-serif text-2xl italic">Other destinations</h2>
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+      <AdminPanel className="p-5 sm:p-6">
+        <h2 className="font-sans text-lg font-semibold tracking-[-0.02em] text-ink">
+          Other destinations
+        </h2>
+        <p className="mt-1 text-xs text-muted">
+          Flat delivery fees applied outside Abuja and for international orders.
+        </p>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <label className={adminLabel}>
             Outside Abuja (Nigeria)
             <input
@@ -378,7 +422,7 @@ export function DeliveryManager({
               value={outOfAbujaDraft}
               onChange={(e) => setOutOfAbujaDraft(digitsOnly(e.target.value))}
             />
-            <span className="mt-1 block text-xs font-normal normal-case tracking-normal text-neutral-500">
+            <span className="mt-1.5 block text-xs font-normal normal-case tracking-normal tabular-nums text-muted">
               Currently{" "}
               {formatNaira(Math.max(0, Math.round(Number(outOfAbujaDraft) || 0)))}
             </span>
@@ -395,7 +439,7 @@ export function DeliveryManager({
                 setInternationalDraft(digitsOnly(e.target.value))
               }
             />
-            <span className="mt-1 block text-xs font-normal normal-case tracking-normal text-neutral-500">
+            <span className="mt-1.5 block text-xs font-normal normal-case tracking-normal tabular-nums text-muted">
               Currently{" "}
               {formatNaira(
                 Math.max(0, Math.round(Number(internationalDraft) || 0)),

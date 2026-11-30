@@ -4,14 +4,15 @@
   --background: #ffffff;
   --foreground: #0a0a0a;
   --paper: #ffffff;
-  --paper-2: #f7f7f7;
+  --paper-2: #f6f6f7;
+  --paper-3: #efeff1;
   --ink: #0a0a0a;
-  --ink-2: #171717;
-  --muted: #737373;
-  --border: #e5e5e5;
-  --line-strong: #d4d4d4;
+  --ink-2: #141416;
+  --muted: #71717a;
+  --border: #e5e5e7;
+  --line-strong: #d4d4d8;
   --surface: #ffffff;
-  --header-h: 4rem;
+  --header-h: 4.25rem;
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -20,42 +21,43 @@
   --color-foreground: var(--foreground);
   --color-paper: var(--paper);
   --color-paper-2: var(--paper-2);
+  --color-paper-3: var(--paper-3);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-muted: var(--muted);
   --color-line: var(--border);
   --color-line-strong: var(--line-strong);
   --color-surface: var(--surface);
-  --font-sans: var(--font-dm-sans);
+  --font-sans: var(--font-jakarta);
   --font-serif: var(--font-cormorant);
-}
-
-@media (min-width: 640px) {
-  :root {
-    --header-h: 4.25rem;
-  }
 }
 
 @media (min-width: 768px) {
   :root {
-    --header-h: 4.5rem;
+    --header-h: 4.75rem;
   }
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-dm-sans), system-ui, sans-serif;
+  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
   -webkit-text-size-adjust: 100%;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
 .font-serif {
   font-family: var(--font-cormorant), Georgia, serif;
 }
 
+/* Motion keyframes */
 @keyframes hero-ken {
   from {
-    transform: scale(1.04);
+    transform: scale(1.035);
   }
   to {
     transform: scale(1);
@@ -65,7 +67,38 @@ body {
 @keyframes hero-rise {
   from {
     opacity: 0;
-    transform: translateY(0.85rem);
+    transform: translateY(0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes nav-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
   }
   to {
     opacity: 1;
@@ -74,50 +107,67 @@ body {
 }
 
 .hero-media {
-  animation: hero-ken 18s var(--ease-out-expo) forwards;
-}
-
-@keyframes hero-rule {
-  from {
-    transform: scaleX(0);
-    opacity: 0;
-  }
-  to {
-    transform: scaleX(1);
-    opacity: 1;
-  }
-}
-
-/* Active hero: chroma */
-.hero-chroma-rule {
-  transform-origin: left center;
-  animation: hero-rule 0.95s var(--ease-out-expo) 0.28s both;
-}
-
-.hero-chroma-edge {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  animation: hero-rise 1s var(--ease-out-expo) 0.5s both;
+  animation: hero-ken 16s var(--ease-out-expo) forwards;
 }
 
 .hero-copy > * {
-  animation: hero-rise 0.85s var(--ease-out-expo) both;
+  animation: hero-rise 0.75s var(--ease-out-expo) both;
 }
 
 .hero-copy > *:nth-child(1) {
-  animation-delay: 0.06s;
+  animation-delay: 0.05s;
 }
 
 .hero-copy > *:nth-child(2) {
-  animation-delay: 0.14s;
+  animation-delay: 0.12s;
 }
 
 .hero-copy > *:nth-child(3) {
-  animation-delay: 0.22s;
+  animation-delay: 0.2s;
 }
 
 .hero-copy > *:nth-child(4) {
-  animation-delay: 0.3s;
+  animation-delay: 0.28s;
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(0.7rem);
+  transition:
+    opacity 0.55s var(--ease-out-expo),
+    transform 0.55s var(--ease-out-expo);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.reveal-media {
+  opacity: 0;
+  transform: scale(1.02);
+  transition:
+    opacity 0.7s var(--ease-out-expo),
+    transform 0.85s var(--ease-out-expo);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.reveal-media.is-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.animate-backdrop-in {
+  animation: fade-in 0.22s ease-out both;
+}
+
+.animate-modal-in {
+  animation: modal-rise 0.3s var(--ease-out-expo) both;
+}
+
+.nav-mobile-drawer {
+  animation: nav-drawer-in 0.28s var(--ease-out-expo) both;
 }
 
 /* Native date fields overflow on small screens without these */
@@ -130,18 +180,16 @@ input[type="datetime-local"] {
   min-width: 0;
 }
 
-/* Themed date control — compact width + visible calendar affordance */
 .date-field-wrap {
   position: relative;
   display: block;
   box-sizing: border-box;
   width: 100%;
-  max-width: 15.5rem;
+  max-width: 16rem;
   min-width: 0;
 }
 
 .date-field-wrap > .date-field {
-  /* Margin lives on the wrap so the calendar icon stays vertically centered */
   margin-top: 0 !important;
 }
 
@@ -151,7 +199,7 @@ input[type="datetime-local"] {
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  min-height: 2.75rem;
+  min-height: 2.85rem;
   padding-right: 2.75rem !important;
   color-scheme: light;
   -webkit-appearance: none;
@@ -177,12 +225,12 @@ input[type="datetime-local"] {
   pointer-events: none;
   position: absolute;
   top: 50%;
-  right: 0.75rem;
+  right: 0.85rem;
   display: flex;
   width: 1.15rem;
   height: 1.15rem;
   transform: translateY(-50%);
-  color: #525252;
+  color: #52525b;
 }
 
 .date-field-icon svg {
@@ -196,113 +244,12 @@ input[type="datetime-local"] {
   color: var(--ink);
 }
 
-@keyframes hero-sheen {
-  0%,
-  100% {
-    background-position: 120% 0;
-    opacity: 0.35;
-  }
-  50% {
-    background-position: -20% 0;
-    opacity: 0.7;
-  }
-}
-
-.hero-copy > * {
-  animation: hero-rise 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.hero-copy > *:nth-child(1) {
-  animation-delay: 0.06s;
-}
-
-.hero-copy > *:nth-child(2) {
-  animation-delay: 0.14s;
-}
-
-.hero-copy > *:nth-child(3) {
-  animation-delay: 0.24s;
-}
-
-.hero-copy > *:nth-child(4) {
-  animation-delay: 0.34s;
-}
-
-.reveal {
-  opacity: 0;
-  transform: translateY(0.7rem);
-  transition:
-    opacity 0.55s var(--ease-out-expo),
-    transform 0.55s var(--ease-out-expo);
-  transition-delay: var(--reveal-delay, 0ms);
-}
-
-.reveal.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.reveal-media {
-  opacity: 0;
-  transform: scale(1.025);
-  transition:
-    opacity 0.7s var(--ease-out-expo),
-    transform 0.85s var(--ease-out-expo);
-  transition-delay: var(--reveal-delay, 0ms);
-}
-
-.reveal-media.is-visible {
-  opacity: 1;
-  transform: scale(1);
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes modal-rise {
-  from {
-    opacity: 0;
-    transform: translateY(0.75rem);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-backdrop-in {
-  animation: fade-in 0.22s ease-out both;
-}
-
-.animate-modal-in {
-  animation: modal-rise 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes nav-drawer-in {
-  from {
-    opacity: 0;
-    transform: translateY(0.5rem);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.nav-mobile-drawer {
-  animation: nav-drawer-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   .hero-media,
-  .hero-chroma-rule,
-  .hero-chroma-edge,
   .hero-copy > *,
   .animate-backdrop-in,
   .animate-modal-in,
@@ -360,10 +307,6 @@ textarea {
   cursor: text;
 }
 
-/*
- * Labels often use uppercase + wide tracking; those inherit onto nested
- * controls and make typing feel broken. Reset on form fields.
- */
 input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not(
     [type="button"]
   ):not([type="reset"]),
@@ -374,7 +317,6 @@ select {
   font-variant-numeric: normal;
 }
 
-/* Avoid scroll-wheel accidental changes on focused number fields */
 input[type="number"] {
   -moz-appearance: textfield;
 }
@@ -396,24 +338,21 @@ select:focus-visible {
   outline-offset: 0;
 }
 
-/* Native selects — room between value, chevron, and right edge */
 select:not([multiple]) {
   -webkit-appearance: none;
   -moz-appearance: none;
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230a0a0a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  background-size: 0.75rem;
-  /* Beat utility px-* so the chevron isn’t flush to the edge */
-  padding-right: 2.25rem !important;
+  background-position: right 0.85rem center;
+  background-size: 0.8rem;
+  padding-right: 2.35rem !important;
 }
 
 select:not([multiple])::-ms-expand {
   display: none;
 }
 
-/* Hide default search clear quirks on WebKit a bit cleaner */
 input[type="search"]::-webkit-search-decoration,
 input[type="search"]::-webkit-search-cancel-button {
   -webkit-appearance: none;
@@ -431,30 +370,27 @@ input[type="search"]::-webkit-search-cancel-button {
   border-width: 0;
 }
 
-/* Icon hit-targets — ≥44px touch area (non-nav surfaces) */
 .icon-hit {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  padding: 0.625rem;
+  min-width: 2.65rem;
+  min-height: 2.65rem;
+  padding: 0.55rem;
   line-height: 0;
 }
 
 .icon-hit svg {
   display: block;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.2rem;
+  height: 1.2rem;
   flex-shrink: 0;
 }
 
-/* Header action cluster — compact so brand name keeps room on phones */
 .nav-actions {
   display: flex;
   align-items: center;
-  gap: 0;
-  margin-right: -0.15rem;
+  gap: 0.25rem;
 }
 
 .nav-icon,
@@ -462,69 +398,49 @@ input[type="search"]::-webkit-search-cancel-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.65rem;
-  height: 2.65rem;
+  width: 2.5rem;
+  height: 2.5rem;
   padding: 0;
   line-height: 0;
   flex-shrink: 0;
+  border-radius: 9999px;
 }
 
 .nav-icon svg,
 .nav-menu-toggle svg {
   display: block;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.2rem;
+  height: 1.2rem;
   flex-shrink: 0;
-}
-
-.nav-avatar {
-  display: block;
-  width: 1.35rem;
-  height: 1.35rem;
-  flex-shrink: 0;
-  border-radius: 999px;
-  object-fit: cover;
-  background: rgba(255, 255, 255, 0.12);
 }
 
 .nav-bag-badge {
   position: absolute;
-  top: 0.25rem;
-  right: 0.2rem;
+  top: 0.15rem;
+  right: 0.1rem;
   display: flex;
-  min-width: 1rem;
-  height: 1rem;
+  min-width: 1.05rem;
+  height: 1.05rem;
   align-items: center;
   justify-content: center;
-  border-radius: 999px;
-  background: #fff;
-  padding: 0 0.22rem;
-  font-size: 0.5625rem;
+  border-radius: 9999px;
+  background: var(--ink);
+  padding: 0 0.25rem;
+  font-size: 0.625rem;
   font-weight: 600;
   line-height: 1;
-  color: #000;
+  color: var(--paper);
 }
 
-@media (min-width: 640px) {
-  .nav-icon,
-  .nav-menu-toggle {
-    width: 2.75rem;
-    height: 2.75rem;
-  }
-
-  .nav-icon svg,
-  .nav-menu-toggle svg {
-    width: 1.3rem;
-    height: 1.3rem;
-  }
-
-  .nav-avatar {
-    width: 1.45rem;
-    height: 1.45rem;
-  }
+/* Scrollbar hiding for horizontal scrollers */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
-/* Hamburger + mobile drawer: hide from lg up */
 @media (min-width: 1024px) {
   .nav-menu-toggle,
   .nav-mobile-drawer {

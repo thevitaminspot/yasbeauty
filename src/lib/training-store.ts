@@ -1,5 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
+import { unstable_cache } from "next/cache";
 import { readFile, writeFile } from "fs/promises";
 import { getDb, isDatabaseConfigured } from "@/db";
 import { trainingSettings as trainingTable } from "@/db/schema";
@@ -50,6 +51,12 @@ export async function readTrainingSettings(): Promise<TrainingSettings> {
   }
   return readTrainingFile();
 }
+
+export const getCachedTrainingSettings = unstable_cache(
+  () => readTrainingSettings(),
+  ["yasbeauty-training-settings-v1"],
+  { tags: ["studio-training"], revalidate: 300 },
+);
 
 export async function writeTrainingSettings(
   settings: TrainingSettings,

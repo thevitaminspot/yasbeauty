@@ -1,5 +1,6 @@
 import "server-only";
 import { asc, eq } from "drizzle-orm";
+import { unstable_cache } from "next/cache";
 import { readFile, writeFile } from "fs/promises";
 import { getDb, isDatabaseConfigured } from "@/db";
 import {
@@ -193,6 +194,18 @@ function studioTodayIso(): string {
   }
 }
 
+export const getCachedAvailability = unstable_cache(
+  () => readAvailability(),
+  ["yasbeauty-studio-availability-v1"],
+  { tags: ["studio-availability"], revalidate: 300 },
+);
+
+export const getCachedBlockedDates = unstable_cache(
+  () => readBlockedDates(),
+  ["yasbeauty-studio-blocked-dates-v1"],
+  { tags: ["studio-availability"], revalidate: 300 },
+);
+
 export async function isDateBookable(
   date: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -210,8 +223,8 @@ export async function isDateBookable(
   }
 
   const [availability, blocked] = await Promise.all([
-    readAvailability(),
-    readBlockedDates(),
+    getCachedAvailability(),
+    getCachedBlockedDates(),
   ]);
 
   if (!availability.openWeekdays[weekday]) {

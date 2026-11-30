@@ -1,5 +1,3 @@
-import { brandImages, productImageManifest } from "@/lib/product-images";
-
 export type StudioService = {
   id: string;
   slug: string;
@@ -27,7 +25,7 @@ export const defaultStudioServices: StudioService[] = [
     summary: "Hair-stroke nano brows tailored to your bone structure and skin tone.",
     description:
       "Precision nano brow work at our Abuja studio — mapping, pigment selection, and aftercare guidance included.",
-    image: productImageManifest["brow-melanin-brown"].primary,
+    image: "/services/art-nano-brows-v2.jpg",
     featured: true,
   },
   {
@@ -39,7 +37,7 @@ export const defaultStudioServices: StudioService[] = [
     summary: "Soft, healed-true lip color using Yas Beauty Allure pigments.",
     description:
       "Custom lip blush with shades from our semi-permanent lip line. Consultation and touch-up plan provided.",
-    image: productImageManifest["lip-amore"].primary,
+    image: "/services/art-lip-blush.jpg",
     featured: true,
   },
   {
@@ -51,7 +49,7 @@ export const defaultStudioServices: StudioService[] = [
     summary: "Lash-line or winged eyeliner that stays put through heat and humidity.",
     description:
       "Permanent eyeliner at our Abuja studio — tightline, soft lash enhancement, or a defined wing. Mapping, pigment choice, and aftercare included.",
-    image: productImageManifest["brow-smoky-black"].primary,
+    image: "/services/art-eyeliner.jpg",
     featured: true,
   },
   {
@@ -63,7 +61,7 @@ export const defaultStudioServices: StudioService[] = [
     summary: "Lifted, brushed-up brows with a soft set that lasts weeks.",
     description:
       "Brow lamination at our Abuja studio — cleanse, lift, set, and tint options for a fuller, groomed look without PMU.",
-    image: productImageManifest["brow-black-brown"].primary,
+    image: "/services/art-brow-lamination.jpg",
     featured: true,
   },
   {
@@ -75,7 +73,7 @@ export const defaultStudioServices: StudioService[] = [
     summary: "Not sure which service fits? Start with a one-on-one consult.",
     description:
       "Review goals, skin type, contraindications, and healing expectations before booking a full procedure.",
-    image: brandImages.studio,
+    image: "/services/art-consultation.jpg",
     featured: true,
   },
   {
@@ -87,7 +85,7 @@ export const defaultStudioServices: StudioService[] = [
     summary: "Hands-on nano brow and pigment training for working PMU artists.",
     description:
       "Trainer-led intensives with Yas pigments, live models where applicable, and stockist pricing for graduates.",
-    image: brandImages.browsGroup,
+    image: "/services/art-training.jpg",
   },
 ];
 

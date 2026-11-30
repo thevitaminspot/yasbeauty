@@ -21,6 +21,9 @@ import {
 
 const MONTH_OPTIONS = Array.from({ length: 12 }, (_, i) => i + 1);
 
+const compactDangerBtn =
+  "inline-flex items-center justify-center rounded-full border border-line-strong bg-white px-4 py-2 text-xs font-medium tracking-[-0.01em] text-neutral-600 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45";
+
 export function TrainingManager({ initial }: { initial: TrainingSettings }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -122,24 +125,33 @@ export function TrainingManager({ initial }: { initial: TrainingSettings }) {
 
   return (
     <div className="space-y-6">
-      <AdminPanel>
-        <p className={adminLabel}>How guests book training</p>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+      <AdminPanel className="p-5 sm:p-6">
+        <h2 className="font-sans text-base font-semibold tracking-[-0.02em] text-ink">
+          How guests book training
+        </h2>
+        <p className="mt-1 text-xs text-muted">
+          Choose whether guests select a month and year cohort or hold a place
+          for the next unannounced intake.
+        </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <button
             type="button"
+            aria-pressed={settings.mode === "cohorts"}
             onClick={() => setMode("cohorts")}
-            className={`border px-4 py-3 text-left text-sm transition ${
+            className={`rounded-2xl border p-4 text-left text-sm transition ${
               settings.mode === "cohorts"
-                ? "border-black bg-black text-white"
-                : "border-neutral-200 hover:border-black"
+                ? "border-ink bg-ink text-paper"
+                : "border-line bg-white text-ink hover:border-ink"
             }`}
           >
-            <span className="block font-medium">Published cohorts</span>
+            <span className="block font-sans font-semibold tracking-[-0.01em]">
+              Published cohorts
+            </span>
             <span
-              className={`mt-1 block text-xs ${
+              className={`mt-1 block text-xs leading-relaxed ${
                 settings.mode === "cohorts"
                   ? "text-neutral-300"
-                  : "text-neutral-500"
+                  : "text-muted"
               }`}
             >
               Guests pick a month and year (no calendar date).
@@ -147,19 +159,20 @@ export function TrainingManager({ initial }: { initial: TrainingSettings }) {
           </button>
           <button
             type="button"
+            aria-pressed={settings.mode === "tba"}
             onClick={() => setMode("tba")}
-            className={`border px-4 py-3 text-left text-sm transition ${
+            className={`rounded-2xl border p-4 text-left text-sm transition ${
               settings.mode === "tba"
-                ? "border-black bg-black text-white"
-                : "border-neutral-200 hover:border-black"
+                ? "border-ink bg-ink text-paper"
+                : "border-line bg-white text-ink hover:border-ink"
             }`}
           >
-            <span className="block font-medium">Will be announced</span>
+            <span className="block font-sans font-semibold tracking-[-0.01em]">
+              Will be announced
+            </span>
             <span
-              className={`mt-1 block text-xs ${
-                settings.mode === "tba"
-                  ? "text-neutral-300"
-                  : "text-neutral-500"
+              className={`mt-1 block text-xs leading-relaxed ${
+                settings.mode === "tba" ? "text-neutral-300" : "text-muted"
               }`}
             >
               No date shown — deposit holds a place until you announce.
@@ -169,11 +182,13 @@ export function TrainingManager({ initial }: { initial: TrainingSettings }) {
       </AdminPanel>
 
       {settings.mode === "cohorts" ? (
-        <AdminPanel>
+        <AdminPanel className="p-5 sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className={adminLabel}>Cohorts</p>
-              <p className="mt-1 text-sm text-neutral-600">
+              <h2 className="font-sans text-base font-semibold tracking-[-0.02em] text-ink">
+                Cohorts
+              </h2>
+              <p className="mt-1 text-xs text-muted">
                 Month and year only — guests never pick a day.
               </p>
             </div>
@@ -181,14 +196,14 @@ export function TrainingManager({ initial }: { initial: TrainingSettings }) {
 
           <ul className="mt-5 space-y-3">
             {settings.cohorts.length === 0 ? (
-              <li className="border border-dashed border-neutral-300 px-4 py-6 text-center text-sm text-neutral-500">
+              <li className="rounded-xl border border-dashed border-line-strong bg-paper-2/50 px-4 py-8 text-center text-sm text-muted">
                 No cohorts yet. Add December (or any month) below.
               </li>
             ) : (
               settings.cohorts.map((cohort) => (
                 <li
                   key={cohort.id}
-                  className="flex flex-col gap-3 border border-neutral-200 p-3 sm:flex-row sm:items-center"
+                  className="flex flex-col gap-3 rounded-xl border border-line bg-paper-2/40 p-3.5 sm:flex-row sm:items-end"
                 >
                   <label className="min-w-0 flex-1">
                     <span className={adminLabel}>Month</span>
@@ -229,7 +244,7 @@ export function TrainingManager({ initial }: { initial: TrainingSettings }) {
                   <button
                     type="button"
                     onClick={() => removeCohort(cohort.id)}
-                    className={`${adminGhostBtn} sm:mt-5`}
+                    className={`${compactDangerBtn} sm:mb-0.5`}
                   >
                     Remove
                   </button>
@@ -238,15 +253,15 @@ export function TrainingManager({ initial }: { initial: TrainingSettings }) {
             )}
           </ul>
 
-          <div className="mt-6 border-t border-neutral-200 pt-5">
+          <div className="mt-6 border-t border-line pt-5">
             <p className={adminLabel}>Add cohort</p>
-            <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="mt-2.5 flex flex-col gap-3 sm:flex-row sm:items-center">
               <label className="min-w-0 flex-1">
                 <span className="sr-only">Month</span>
                 <select
                   value={draftMonth}
                   onChange={(e) => setDraftMonth(Number(e.target.value))}
-                  className={adminField}
+                  className={`${adminField} mt-0!`}
                 >
                   {MONTH_OPTIONS.map((m) => (
                     <option key={m} value={m}>
@@ -266,7 +281,7 @@ export function TrainingManager({ initial }: { initial: TrainingSettings }) {
                   onChange={(e) =>
                     setDraftYear(digitsOnly(e.target.value).slice(0, 4))
                   }
-                  className={`${adminField} tabular-nums`}
+                  className={`${adminField} mt-0! tabular-nums`}
                 />
               </label>
               <button
@@ -280,8 +295,11 @@ export function TrainingManager({ initial }: { initial: TrainingSettings }) {
           </div>
         </AdminPanel>
       ) : (
-        <AdminPanel>
-          <p className="text-sm leading-relaxed text-neutral-600">
+        <AdminPanel className="p-5 sm:p-6">
+          <h2 className="font-sans text-base font-semibold tracking-[-0.02em] text-ink">
+            Will be announced
+          </h2>
+          <p className="mt-1.5 text-sm leading-relaxed text-neutral-600">
             Booking shows “Next cohort — dates will be announced.” Guests still
             pay the training deposit. Switch back to published cohorts when you
             have month/year dates ready.
@@ -290,12 +308,18 @@ export function TrainingManager({ initial }: { initial: TrainingSettings }) {
       )}
 
       {error ? (
-        <p role="alert" className="text-sm text-red-700">
+        <p
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+        >
           {error}
         </p>
       ) : null}
       {message ? (
-        <p className="text-sm text-neutral-600" role="status">
+        <p
+          role="status"
+          className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink"
+        >
           {message}
         </p>
       ) : null}

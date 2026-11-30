@@ -45,8 +45,8 @@ export default function AdminLayout({
   return (
     <Suspense
       fallback={
-        <main className="flex min-h-screen items-center justify-center bg-neutral-50">
-          <div className="h-24 w-64 animate-pulse bg-neutral-200" />
+        <main className="flex min-h-screen items-center justify-center bg-paper-2">
+          <div className="h-24 w-64 animate-pulse rounded-2xl bg-neutral-200" />
         </main>
       }
     >

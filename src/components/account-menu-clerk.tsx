@@ -49,13 +49,14 @@ function SignInLink({ inverse = false }: { inverse?: boolean }) {
   return (
     <Link
       href="/sign-in"
-      className={`inline-flex h-[2.65rem] items-center gap-2 px-2.5 text-[11px] font-medium uppercase tracking-[0.18em] transition hover:opacity-60 sm:h-[2.75rem] ${
-        inverse ? "text-white" : "text-black"
+      className={`inline-flex h-10 items-center justify-center rounded-full border px-4 text-xs font-medium tracking-[-0.01em] transition-all duration-200 ${
+        inverse
+          ? "border-white/30 text-white hover:border-white hover:bg-white hover:text-ink"
+          : "border-neutral-300 bg-white text-ink hover:border-ink hover:bg-ink hover:text-paper"
       }`}
       aria-label="Sign in"
     >
-      <AccountIcon className="size-[1.2rem] shrink-0" />
-      <span className="hidden sm:inline">Sign in</span>
+      Sign in
     </Link>
   );
 }
@@ -63,7 +64,7 @@ function SignInLink({ inverse = false }: { inverse?: boolean }) {
 function AccountIconFallback({ inverse = false }: { inverse?: boolean }) {
   return (
     <span
-      className={`nav-icon inline-flex ${inverse ? "text-white" : "text-black"}`}
+      className={`nav-icon inline-flex ${inverse ? "text-white" : "text-ink"}`}
       aria-hidden
     >
       <AccountIcon />
@@ -75,13 +76,12 @@ const userButtonAppearance = {
   ...clerkAppearance,
   elements: {
     ...clerkAppearance.elements,
-    avatarBox: "size-[1.35rem] rounded-full ring-1 ring-white/25",
+    avatarBox: "size-8 rounded-full ring-1 ring-black/15",
     userButtonTrigger:
-      "rounded-full focus:shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40",
+      "rounded-full focus:shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-ink/40",
   },
 } as const;
 
-/** Clerk-standard account control: UserButton when signed in, always-visible Sign in link when out or loading. */
 export function AccountMenuClerk({ inverse = false }: { inverse?: boolean }) {
   const { isLoaded, isSignedIn } = useAuth();
 
@@ -90,7 +90,7 @@ export function AccountMenuClerk({ inverse = false }: { inverse?: boolean }) {
   }
 
   return (
-    <div className="nav-icon inline-flex">
+    <div className="inline-flex h-10 items-center justify-center px-1">
       <UserButton
         fallback={<AccountIconFallback inverse={inverse} />}
         appearance={userButtonAppearance}

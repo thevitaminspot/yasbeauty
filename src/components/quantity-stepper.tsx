@@ -30,17 +30,19 @@ export function QuantityStepper({
   const canDecrease = !disabled && value > min;
   const canIncrease = !disabled && value < max;
   const btn = compact ? "w-9" : "w-11";
-  const height = compact ? "h-10" : "h-11";
+  const height = compact ? "h-10" : "h-12";
 
   return (
     <div className={`flex w-fit flex-col gap-1.5 ${className}`}>
       {label ? (
-        <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-500">
+        <span className="text-[11px] font-medium tracking-[0.04em] text-muted">
           {label}
         </span>
       ) : null}
       <div
-        className={`flex ${height} w-fit shrink-0 items-stretch border border-neutral-300 bg-white`}
+        className={`inline-flex ${height} w-fit shrink-0 items-stretch overflow-hidden rounded-full border border-line bg-paper-2 transition-colors focus-within:border-ink ${
+          disabled ? "opacity-55" : ""
+        }`}
         role="group"
         aria-label={label || "Quantity"}
         aria-disabled={disabled || undefined}
@@ -50,12 +52,12 @@ export function QuantityStepper({
           aria-label="Decrease quantity"
           disabled={!canDecrease}
           onClick={() => canDecrease && onChange(value - 1)}
-          className={`flex ${btn} shrink-0 items-center justify-center text-black transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:text-neutral-300 disabled:hover:bg-transparent`}
+          className={`flex ${btn} shrink-0 items-center justify-center text-ink transition-colors hover:bg-paper-3 active:bg-neutral-200 disabled:cursor-not-allowed disabled:text-neutral-300 disabled:hover:bg-transparent`}
         >
           <MinusIcon />
         </button>
         <span
-          className="flex min-w-[2.5rem] shrink-0 items-center justify-center border-x border-neutral-300 px-2 text-sm font-medium tabular-nums leading-none"
+          className="flex min-w-[2.25rem] shrink-0 items-center justify-center px-1 text-sm font-semibold tabular-nums leading-none text-ink"
           aria-live="polite"
         >
           {value}
@@ -65,12 +67,12 @@ export function QuantityStepper({
           aria-label="Increase quantity"
           disabled={!canIncrease}
           onClick={() => canIncrease && onChange(value + 1)}
-          className={`flex ${btn} shrink-0 items-center justify-center text-black transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:text-neutral-300 disabled:hover:bg-transparent`}
+          className={`flex ${btn} shrink-0 items-center justify-center text-ink transition-colors hover:bg-paper-3 active:bg-neutral-200 disabled:cursor-not-allowed disabled:text-neutral-300 disabled:hover:bg-transparent`}
         >
           <PlusIcon />
         </button>
         {endSlot ? (
-          <div className="flex items-stretch border-l border-neutral-300">
+          <div className="flex items-stretch border-l border-line bg-white/70">
             {endSlot}
           </div>
         ) : null}
@@ -86,7 +88,7 @@ function MinusIcon() {
       className="size-3.5"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth="1.75"
       aria-hidden
     >
       <path d="M3.5 8h9" strokeLinecap="round" />
@@ -101,7 +103,7 @@ function PlusIcon() {
       className="size-3.5"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth="1.75"
       aria-hidden
     >
       <path d="M8 3.5v9M3.5 8h9" strokeLinecap="round" />

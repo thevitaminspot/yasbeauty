@@ -7,6 +7,9 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const orders = await readOrders();
-  return NextResponse.json({ orders: orders.slice(0, 50) });
+  const orders = await readOrders(50);
+  return NextResponse.json(
+    { orders },
+    { headers: { "Cache-Control": "private, no-store, max-age=0" } },
+  );
 }

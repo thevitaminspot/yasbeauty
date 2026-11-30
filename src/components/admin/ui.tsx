@@ -13,16 +13,18 @@ export function AdminPageHeader({
   action?: ReactNode;
 }) {
   return (
-    <header className="mb-8 flex flex-col gap-4 border-b border-neutral-200 pb-7 sm:flex-row sm:items-end sm:justify-between">
+    <header className="mb-8 flex flex-col gap-4 border-b border-line pb-7 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {eyebrow ? (
-          <p className="text-[11px] uppercase tracking-[0.22em] text-neutral-500">
+          <p className="inline-flex items-center rounded-full border border-line bg-white px-3 py-1 text-[11px] font-medium tracking-[0.04em] text-neutral-600">
             {eyebrow}
           </p>
         ) : null}
-        <h1 className="mt-1 font-serif text-4xl italic text-black">{title}</h1>
+        <h1 className="mt-3 font-sans text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl">
+          {title}
+        </h1>
         {description ? (
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600">
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-neutral-600">
             {description}
           </p>
         ) : null}
@@ -46,7 +48,7 @@ export function AdminQuickAction({
   return (
     <Link
       href={href}
-      className="inline-flex items-center border border-neutral-300 bg-white px-4 py-2 text-[11px] uppercase tracking-[0.14em] text-neutral-700 transition hover:border-black hover:text-black"
+      className="inline-flex items-center rounded-full border border-line bg-white px-4 py-2 text-xs font-medium text-neutral-700 transition hover:border-ink hover:bg-ink hover:text-paper"
     >
       {children}
     </Link>
@@ -65,17 +67,15 @@ export function AdminStatCard({
   hint?: string;
 }) {
   const className =
-    "block border border-neutral-200 bg-white p-5 transition hover:border-black";
+    "block rounded-2xl border border-line bg-white p-5 transition duration-200 hover:border-ink sm:p-6";
   const body = (
     <>
-      <span className="text-[11px] uppercase tracking-[0.16em] text-neutral-500">
-        {label}
-      </span>
-      <span className="mt-3 block font-serif text-3xl italic text-black">
+      <span className="text-xs font-medium text-muted">{label}</span>
+      <span className="mt-3 block font-sans text-3xl font-semibold tabular-nums tracking-[-0.03em] text-ink">
         {value}
       </span>
       {hint ? (
-        <span className="mt-2 block text-xs leading-5 text-neutral-500">
+        <span className="mt-2 block text-xs leading-relaxed text-muted">
           {hint}
         </span>
       ) : null}
@@ -103,16 +103,16 @@ export function AdminSection({
 }) {
   return (
     <section>
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-[11px] uppercase tracking-[0.18em] text-neutral-500">
+      <div className="mb-3.5 flex items-center justify-between gap-3">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
           {title}
         </h2>
         {href ? (
           <Link
             href={href}
-            className="text-[11px] uppercase tracking-[0.12em] text-neutral-600 hover:text-black"
+            className="text-xs font-medium text-neutral-600 transition hover:text-ink"
           >
-            {linkLabel}
+            {linkLabel} →
           </Link>
         ) : null}
       </div>
@@ -129,7 +129,9 @@ export function AdminPanel({
   className?: string;
 }) {
   return (
-    <div className={`overflow-hidden border border-neutral-200 bg-white ${className}`}>
+    <div
+      className={`overflow-hidden rounded-2xl border border-line bg-white ${className}`}
+    >
       {children}
     </div>
   );
@@ -137,8 +139,8 @@ export function AdminPanel({
 
 export function AdminEmptyState({ children }: { children: ReactNode }) {
   return (
-    <div className="px-5 py-10 text-center">
-      <p className="text-sm text-neutral-500">{children}</p>
+    <div className="px-6 py-12 text-center">
+      <p className="text-sm text-muted">{children}</p>
     </div>
   );
 }

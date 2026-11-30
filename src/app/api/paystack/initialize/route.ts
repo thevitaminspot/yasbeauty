@@ -1,6 +1,6 @@
 import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
-import { isValidEmail } from "@/lib/booking-token";
+import { assertSameOriginJson, isValidEmail } from "@/lib/booking-token";
 import {
   readDeliverySettings,
   resolveDeliverySelection,
@@ -10,6 +10,7 @@ import { appendOrder } from "@/lib/orders-store";
 import {
   getSiteUrl,
   isPaystackConfigured,
+  isSafePaystackUrl,
   nairaToKobo,
   paystackRequest,
   type PaystackInitializeResponse,
@@ -38,6 +39,11 @@ function cleanStr(value: unknown, max: number): string {
 export async function POST(request: Request) {
   const limited = await enforceRateLimitAsync(request, "checkout");
   if (limited) return limited;
+
+  const csrfError = assertSameOriginJson(request);
+  if (csrfError) {
+    return NextResponse.json({ error: csrfError }, { status: 403 });
+  }
 
   if (!isPaystackConfigured()) {
     return NextResponse.json(
@@ -215,21 +221,28 @@ export async function POST(request: Request) {
       },
     );
 
-    if (!result.status || !result.data?.authorization_url) {
+    if (
+      !result.status ||
+      !result.data?.authorization_url ||
+      !isSafePaystackUrl(result.data.authorization_url)
+    ) {
       return NextResponse.json(
         { error: "Could not start payment. Please try again." },
         { status: 502 },
       );
     }
 
-    return NextResponse.json({
-      authorizationUrl: result.data.authorization_url,
-      accessCode: result.data.access_code,
-      reference: result.data.reference,
-      subtotal,
-      deliveryFee: delivery.fee,
-      total,
-    });
+    return NextResponse.json(
+      {
+        authorizationUrl: result.data.authorization_url,
+        accessCode: result.data.access_code,
+        reference: result.data.reference,
+        subtotal,
+        deliveryFee: delivery.fee,
+        total,
+      },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
   } catch (error) {
     console.error("[paystack] initialize failed:", error);
     return NextResponse.json(

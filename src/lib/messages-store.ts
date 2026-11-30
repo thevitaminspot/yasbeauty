@@ -37,16 +37,18 @@ async function readMessagesFile(): Promise<ContactMessage[]> {
   }
 }
 
-export async function readMessages(): Promise<ContactMessage[]> {
+export async function readMessages(limit = 500): Promise<ContactMessage[]> {
+  const safeLimit = Math.max(1, Math.min(1000, Math.floor(limit)));
   if (isDatabaseConfigured()) {
     const db = getDb();
     const rows = await db
       .select()
       .from(messagesTable)
-      .orderBy(desc(messagesTable.createdAt));
+      .orderBy(desc(messagesTable.createdAt))
+      .limit(safeLimit);
     return rows.map(rowToMessage);
   }
-  return readMessagesFile();
+  return (await readMessagesFile()).slice(0, safeLimit);
 }
 
 export async function appendMessage(

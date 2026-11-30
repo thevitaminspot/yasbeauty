@@ -131,46 +131,50 @@ export default async function AdminHelpPage() {
           <a
             key={section.id}
             href={`#${section.id}`}
-            className="inline-flex items-center border border-neutral-300 bg-white px-4 py-2 text-[11px] uppercase tracking-[0.14em] text-neutral-700 transition hover:border-black hover:text-black"
+            className="inline-flex items-center rounded-full border border-line bg-white px-4 py-2 text-xs font-medium text-neutral-700 transition hover:border-ink hover:bg-ink hover:text-paper"
           >
             {section.title}
           </a>
         ))}
       </AdminQuickActions>
 
-      <AdminPanel className="mb-8 px-5 py-4">
-        <p className="text-sm leading-6 text-neutral-600">
+      <AdminPanel className="mb-8 p-6 sm:p-7">
+        <p className="text-sm leading-relaxed text-neutral-600">
           Store admins:{" "}
-          <strong className="font-medium text-black">
+          <strong className="font-semibold text-ink">
             yasbeautyallure6@gmail.com
           </strong>{" "}
           and{" "}
-          <strong className="font-medium text-black">
+          <strong className="font-semibold text-ink">
             thevitaminspotltd@gmail.com
           </strong>
-          . Only these emails can open <code className="text-xs">/admin</code>.
+          . Only these emails can open{" "}
+          <code className="rounded-md bg-paper-2 px-1.5 py-0.5 font-mono text-xs text-ink">
+            /admin
+          </code>
+          .
         </p>
       </AdminPanel>
 
-      <div className="space-y-8">
+      <div className="space-y-4">
         {sections.map((section) => (
           <section
             key={section.id}
             id={section.id}
-            className="scroll-mt-24 border-b border-neutral-200 pb-8 last:border-b-0"
+            className="scroll-mt-24 rounded-2xl border border-line bg-white p-6 sm:p-7"
           >
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-              <h2 className="font-serif text-2xl italic text-black">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-sans text-xl font-semibold tracking-[-0.02em] text-ink">
                 {section.title}
               </h2>
               <Link
                 href={section.href}
-                className="text-[11px] uppercase tracking-[0.12em] text-neutral-600 hover:text-black"
+                className="inline-flex items-center rounded-full border border-line bg-paper-2/60 px-3.5 py-1.5 text-xs font-medium text-neutral-700 transition hover:border-ink hover:bg-ink hover:text-paper"
               >
                 {section.linkLabel} →
               </Link>
             </div>
-            <ol className="list-decimal space-y-2.5 pl-5 text-sm leading-6 text-neutral-700">
+            <ol className="list-decimal space-y-2.5 pl-5 text-sm leading-relaxed text-neutral-600 marker:font-medium marker:text-muted">
               {section.steps.map((step) => (
                 <li key={step}>{step}</li>
               ))}
@@ -179,7 +183,7 @@ export default async function AdminHelpPage() {
         ))}
       </div>
 
-      <div className="mt-10 flex flex-wrap gap-2">
+      <div className="mt-8 flex flex-wrap gap-2">
         <AdminQuickAction href="/admin/products">Add a product</AdminQuickAction>
         <AdminQuickAction href="/admin/orders">Review orders</AdminQuickAction>
         <AdminQuickAction href="/admin/bookings">Manage bookings</AdminQuickAction>

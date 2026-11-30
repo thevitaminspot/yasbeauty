@@ -8,31 +8,41 @@ export const metadata = {
   title: "Contact",
   description:
     "WhatsApp, Instagram, or send a note to Yas Beauty Allure in Abuja.",
+  alternates: { canonical: "/contact" },
 };
 
 export default function ContactPage() {
   return (
-    <div
-      className={`${ui.pageShell} grid items-start gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)] lg:gap-16`}
-    >
-      <div>
-        <PageHeader
-          eyebrow="Contact"
-          title="Write, or message."
-          lede="Orders, wholesale kits, or a studio visit. Send a note — or WhatsApp if you need us today."
-        />
+    <div className="bg-paper">
+      <div
+        className={`${ui.pageShell} grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)] lg:gap-14`}
+      >
+        <div className="min-w-0">
+          <PageHeader
+            eyebrow="Contact"
+            title="Write,"
+            titleMuted="or message."
+            lede="Orders, wholesale kits, or a studio visit. Send a note — or reach us on WhatsApp if you need us today."
+          />
 
-        <ContactChannelGrid tone="onLight" includeCall className="mt-12" />
+          <div className="mt-10 rounded-3xl bg-paper-2 p-5 sm:p-7">
+            <p className={ui.eyebrowPlain}>Direct channels</p>
+            <ContactChannelGrid tone="onLight" includeCall className="mt-4" />
+          </div>
 
-        <div className="mt-10 border-t border-neutral-200 pt-8">
-          <p className={ui.eyebrow}>Studio</p>
-          <p className="mt-2 font-serif text-xl font-medium italic text-black">
-            {site.address.full}
-          </p>
+          <div className="mt-5 rounded-3xl bg-paper-2 p-6 sm:p-7">
+            <p className={ui.eyebrowPlain}>Abuja studio</p>
+            <p className="mt-2.5 font-sans text-lg font-semibold tracking-[-0.02em] text-ink sm:text-xl">
+              {site.address.full}
+            </p>
+            <p className="mt-1.5 text-sm text-muted">
+              Private appointments & local pickup by confirmation.
+            </p>
+          </div>
         </div>
-      </div>
 
-      <ContactForm />
+        <ContactForm />
+      </div>
     </div>
   );
 }

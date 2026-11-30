@@ -120,10 +120,12 @@ async function ensureProductsSeeded(): Promise<Product[]> {
   const seedById = new Map(seeded.map((product) => [product.id, product]));
 
   if (existing.length > 0) {
+    let mutated = false;
     const have = new Set(existing.map((row) => row.id));
     const missing = seeded.filter((product) => !have.has(product.id));
     if (missing.length > 0) {
       await db.insert(productsTable).values(missing.map(productToRow));
+      mutated = true;
     }
 
     // Refresh catalog imagery / copy for seed-owned SKUs without clobbering stock/price.
@@ -141,6 +143,7 @@ async function ensureProductsSeeded(): Promise<Product[]> {
         Boolean(row.featured) !== Boolean(seed.featured) ||
         Boolean(row.bestseller) !== Boolean(seed.bestseller);
       if (!imagesChanged) continue;
+      mutated = true;
       await db
         .update(productsTable)
         .set({
@@ -160,8 +163,10 @@ async function ensureProductsSeeded(): Promise<Product[]> {
         .where(eq(productsTable.id, row.id));
     }
 
-    const refreshed = await db.select().from(productsTable);
-    return sortByCatalogOrder(refreshed.map(rowToProduct));
+    const finalRows = mutated
+      ? await db.select().from(productsTable)
+      : existing;
+    return sortByCatalogOrder(finalRows.map(rowToProduct));
   }
 
   await db.insert(productsTable).values(seeded.map(productToRow));
@@ -349,7 +354,7 @@ export async function decrementStock(
         .where(eq(productsTable.id, id));
     }
     try {
-      revalidateTag("catalog-products", "max");
+      revalidateTag("catalog-products", { expire: 0 });
     } catch {
       // Outside Next.js request context (e.g. CLI scripts)
     }
@@ -370,7 +375,7 @@ export async function decrementStock(
   if (changed) {
     await writeProductsFile(next);
     try {
-      revalidateTag("catalog-products", "max");
+      revalidateTag("catalog-products", { expire: 0 });
     } catch {
       // Outside Next.js request context
     }

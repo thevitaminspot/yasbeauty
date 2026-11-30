@@ -218,6 +218,19 @@ export const productImageManifest = {
   },
 } as const;
 
+/** Authentic brand, studio & client photography (no AI stock) */
+export const editorialImages = {
+  heroPortrait: "/clients/client-02.jpg",
+  heroPigments: "/hero/noxe-smoky-v2.jpg",
+  heroKits: "/products/kits/brow-brush-set.jpg",
+  studioInterior1: "/services/nano-brows.jpg",
+  studioInterior2: "/clients/client-10.jpg",
+  editorialRitual: "/products/aftercare/calming-gel-hero-v3.jpg",
+  serviceLipBlush: "/clients/client-08-clean.jpg",
+  serviceEyeBrow: "/clients/client-02.jpg",
+  serviceNeedleMacro: "/services/nano-brows.jpg",
+} as const;
+
 /** Shared lifestyle / category imagery */
 export const brandImages = {
   lipsGroup: "/products/lips/group-v2.jpg",
@@ -225,12 +238,10 @@ export const brandImages = {
   collectionLips: "/hero/collection-lips-v2.jpg",
   collectionBrows: "/hero/collection-brows-v2.jpg",
   studio: "/hero/studio-v2.jpg",
-  /** Clean single-shade hero — Amoré bottle + swatch on blush pink */
-  hero: "/products/lips/amore-v2.jpg",
-  /** Dark-blended Smoky Black for NOXE-style black heroes */
+  studioBar: "/products/kits/brow-brush-set.jpg",
+  hero: "/hero/noxe-smoky-v2.jpg",
   heroDark: "/hero/noxe-smoky-v2.jpg",
-  /** Category / homepage art — lifestyle aftercare + kits */
-  aftercare: "/products/aftercare/calming-gel-alt-v3.jpg",
+  aftercare: "/products/aftercare/calming-gel-hero-v3.jpg",
   kits: "/products/kits/lamination-kit.jpg",
   advancedSerum: "/products/aftercare/advanced-serum.jpg",
 } as const;

@@ -1,36 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { AccountIcon } from "@/components/account-icon";
+import { useSyncExternalStore } from "react";
 import { AccountMenuClerk } from "@/components/account-menu-clerk";
 import { isAuthEnabled } from "@/lib/auth-config";
+
+const emptySubscribe = () => () => {};
 
 function AccountSignInLink({ inverse = false }: { inverse?: boolean }) {
   return (
     <Link
       href="/sign-in"
-      className={`inline-flex h-[2.65rem] items-center gap-2 px-2.5 text-[11px] font-medium uppercase tracking-[0.18em] transition hover:opacity-60 sm:h-[2.75rem] ${
-        inverse ? "text-white" : "text-black"
+      className={`inline-flex h-10 items-center justify-center rounded-full border px-4 text-xs font-medium tracking-[-0.01em] transition-all duration-200 ${
+        inverse
+          ? "border-white/30 text-white hover:border-white hover:bg-white hover:text-ink"
+          : "border-neutral-300 bg-white text-ink hover:border-ink hover:bg-ink hover:text-paper"
       }`}
       aria-label="Sign in"
     >
-      <AccountIcon className="size-[1.2rem] shrink-0" />
-      <span className="hidden sm:inline">Sign in</span>
+      Sign in
     </Link>
   );
 }
 
 /**
- * Always paint the Sign in control on the server + first client paint, then
- * swap to the Clerk-aware menu. Avoids hydration clashes with header icons.
+ * Always paint the Sign in pill on server + first paint, then swap to Clerk.
  */
 export function AccountMenu({ inverse = false }: { inverse?: boolean }) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
 
   if (!isAuthEnabled() || !mounted) {
     return <AccountSignInLink inverse={inverse} />;

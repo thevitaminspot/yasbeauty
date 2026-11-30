@@ -8,11 +8,11 @@ const ALLOWED_IMAGE_MIMES = new Set([
   "image/avif",
 ]);
 
-function hasValidImageMagicBytes(bytes: Uint8Array): boolean {
-  if (bytes.length < 12) return false;
+function detectImageMimeFromMagicBytes(bytes: Uint8Array): string | null {
+  if (bytes.length < 12) return null;
   // JPEG: FF D8 FF
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return true;
+    return "image/jpeg";
   }
   // PNG: 89 50 4E 47 0D 0A 1A 0A
   if (
@@ -25,7 +25,7 @@ function hasValidImageMagicBytes(bytes: Uint8Array): boolean {
     bytes[6] === 0x1a &&
     bytes[7] === 0x0a
   ) {
-    return true;
+    return "image/png";
   }
   // WebP: RIFF....WEBP
   if (
@@ -38,7 +38,7 @@ function hasValidImageMagicBytes(bytes: Uint8Array): boolean {
     bytes[10] === 0x42 &&
     bytes[11] === 0x50
   ) {
-    return true;
+    return "image/webp";
   }
   // AVIF / ISO BMFF: ....ftypavif or ....ftypavis
   if (
@@ -48,17 +48,35 @@ function hasValidImageMagicBytes(bytes: Uint8Array): boolean {
     bytes[7] === 0x70 &&
     bytes[8] === 0x61 &&
     bytes[9] === 0x76 &&
-    bytes[10] === 0x69
+    bytes[10] === 0x69 &&
+    (bytes[11] === 0x66 || bytes[11] === 0x73)
   ) {
-    return true;
+    return "image/avif";
   }
-  return false;
+  return null;
+}
+
+const MIME_EXTENSIONS: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/avif": "avif",
+};
+
+function sanitizeUploadFilename(name: string | undefined, mime: string): string {
+  const ext = MIME_EXTENSIONS[mime] ?? "jpg";
+  const base = (name ?? "image")
+    .replace(/\.[^.]+$/, "")
+    .replace(/[^a-zA-Z0-9_-]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 60);
+  return `${base || "image"}.${ext}`;
 }
 
 function cloudinaryConfig() {
-  const raw = process.env.CLOUDINARY_URL;
+  const raw = process.env.CLOUDINARY_URL?.trim();
   if (!raw) return null;
-  const match = raw.match(/^cloudinary:\/\/([^:]+):([^@]+)@(.+)$/);
+  const match = raw.match(/^cloudinary:\/\/([^:]+):([^@]+)@([a-zA-Z0-9_-]+)$/);
   if (!match) return null;
   return {
     apiKey: decodeURIComponent(match[1]),
@@ -74,7 +92,8 @@ export async function uploadImage(file: File, folder = "yasbeauty") {
       error: "Image uploads aren't available right now. Try again later.",
     };
   }
-  if (!ALLOWED_IMAGE_MIMES.has(file.type.toLowerCase())) {
+  const declaredMime = file.type.toLowerCase();
+  if (!ALLOWED_IMAGE_MIMES.has(declaredMime)) {
     return { error: "Only JPEG, PNG, WebP, or AVIF images are allowed." };
   }
   if (file.size <= 0 || file.size > 8_000_000) {
@@ -82,7 +101,8 @@ export async function uploadImage(file: File, folder = "yasbeauty") {
   }
 
   const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-  if (!hasValidImageMagicBytes(head)) {
+  const detectedMime = detectImageMimeFromMagicBytes(head);
+  if (!detectedMime || detectedMime !== declaredMime) {
     return { error: "That file does not appear to be a valid image." };
   }
 
@@ -93,7 +113,7 @@ export async function uploadImage(file: File, folder = "yasbeauty") {
     .digest("hex");
 
   const body = new FormData();
-  body.append("file", file, file.name || "image.jpg");
+  body.append("file", file, sanitizeUploadFilename(file.name, detectedMime));
   body.append("api_key", config.apiKey);
   body.append("timestamp", String(timestamp));
   body.append("signature", signature);
@@ -101,7 +121,11 @@ export async function uploadImage(file: File, folder = "yasbeauty") {
 
   const response = await fetch(
     `https://api.cloudinary.com/v1_1/${config.cloudName}/image/upload`,
-    { method: "POST", body },
+    {
+      method: "POST",
+      body,
+      signal: AbortSignal.timeout(20_000),
+    },
   );
 
   const payload = (await response.json()) as {
@@ -109,7 +133,11 @@ export async function uploadImage(file: File, folder = "yasbeauty") {
     error?: { message?: string };
   };
 
-  if (!response.ok || !payload.secure_url) {
+  if (
+    !response.ok ||
+    !payload.secure_url ||
+    !payload.secure_url.startsWith("https://res.cloudinary.com/")
+  ) {
     console.error("[cloudinary] upload failed:", payload.error?.message);
     return {
       error: "Couldn't upload that image. Try another file.",

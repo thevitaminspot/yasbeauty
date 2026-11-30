@@ -5,48 +5,62 @@ import { site } from "@/lib/site";
 type LogoProps = {
   className?: string;
   variant?: "default" | "inverse";
-  /** Larger mark + wordmark for footer / marketing surfaces */
   size?: "nav" | "lg";
 };
 
-/** Circular YBA mark + serif wordmark — wordmark stays visible at every breakpoint. */
+/** Circular YBA emblem + clean geometric wordmark (Shot-3 inspired monochrome lockup). */
 export function Logo({
   className = "",
   variant = "default",
   size = "nav",
 }: LogoProps) {
-  const mark = variant === "inverse" ? "text-white" : "text-black";
+  const isInverse = variant === "inverse";
   const isLarge = size === "lg";
 
   return (
     <Link
       href="/"
       className={`group inline-flex min-w-0 max-w-full items-center ${
-        isLarge ? "gap-4" : "gap-2 sm:gap-2.5"
+        isLarge ? "gap-3.5" : "gap-2.5"
       } ${className}`}
       aria-label={`${site.name} home`}
     >
-      <Image
-        src="/brand/yba-logo.png"
-        alt=""
-        width={isLarge ? 96 : 64}
-        height={isLarge ? 96 : 64}
-        className={`shrink-0 rounded-full bg-white transition duration-300 group-hover:scale-[1.03] ${
-          isLarge
-            ? "h-12 w-12 md:h-14 md:w-14"
-            : "h-9 w-9 sm:h-10 sm:w-10 md:h-11 md:w-11"
-        }`}
-        priority={size === "nav"}
-        quality={100}
-      />
       <span
-        className={`min-w-0 truncate font-serif font-medium tracking-tight transition group-hover:opacity-80 ${mark} ${
-          isLarge
-            ? "text-3xl md:text-4xl"
-            : "text-[1.2rem] leading-none sm:text-xl md:text-[1.6rem]"
-        }`}
+        className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full border transition duration-300 group-hover:scale-[1.04] ${
+          isInverse
+            ? "border-white/20 bg-white"
+            : "border-neutral-200 bg-white"
+        } ${isLarge ? "size-12 md:size-14" : "size-9 sm:size-10"}`}
       >
-        {site.name}
+        <Image
+          src="/brand/yba-logo.png"
+          alt=""
+          width={isLarge ? 96 : 64}
+          height={isLarge ? 96 : 64}
+          className="size-full object-cover"
+          priority={size === "nav"}
+          quality={100}
+        />
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span
+          className={`truncate font-sans font-semibold uppercase tracking-[0.14em] transition group-hover:opacity-75 ${
+            isInverse ? "text-white" : "text-ink"
+          } ${
+            isLarge
+              ? "text-xl sm:text-2xl"
+              : "text-[13px] leading-none sm:text-[14px]"
+          }`}
+        >
+          Yas Beauty
+        </span>
+        <span
+          className={`truncate font-serif italic tracking-[0.04em] ${
+            isInverse ? "text-neutral-400" : "text-muted"
+          } ${isLarge ? "mt-0.5 text-sm" : "mt-0.5 text-[11px] leading-none"}`}
+        >
+          Allure · Abuja
+        </span>
       </span>
     </Link>
   );

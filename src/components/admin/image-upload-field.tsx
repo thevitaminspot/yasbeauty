@@ -39,43 +39,49 @@ export function ImageUploadField({
   return (
     <div className="md:col-span-2">
       <p className={adminLabel}>{label}</p>
-      <div className="mt-2 flex flex-wrap items-center gap-4">
-        <div className="relative h-20 w-20 overflow-hidden border border-neutral-200 bg-neutral-100">
+      <div className="mt-2.5 flex flex-wrap items-center gap-4">
+        <div className="relative h-20 w-20 overflow-hidden rounded-xl border border-line bg-paper-2">
           {value ? (
-            <Image src={value} alt="" fill className="object-cover" sizes="80px" />
+            <Image
+              src={value}
+              alt=""
+              fill
+              className="object-cover"
+              sizes="80px"
+            />
           ) : (
-            <span className="flex h-full items-center justify-center text-[10px] uppercase tracking-widest text-neutral-400">
+            <span className="flex h-full items-center justify-center text-[11px] font-medium text-muted">
               None
             </span>
           )}
         </div>
         <div className="space-y-2">
-          <label className={`${adminGhostBtn} inline-flex cursor-pointer`}>
-            {pending ? "Uploading…" : value ? "Replace image" : "Upload image"}
-            <input
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              disabled={pending}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                onFile(file);
-              }}
-            />
-          </label>
-          {value ? (
-            <button
-              type="button"
-              className="block text-xs text-neutral-500 underline underline-offset-2"
-              onClick={() => onChange("")}
-            >
-              Remove
-            </button>
-          ) : null}
-          <p className="text-xs text-neutral-500">
-            JPG or PNG, up to 8MB.
-          </p>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label className={`${adminGhostBtn} cursor-pointer`}>
+              {pending ? "Uploading…" : value ? "Replace image" : "Upload image"}
+              <input
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                disabled={pending}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  onFile(file);
+                }}
+              />
+            </label>
+            {value ? (
+              <button
+                type="button"
+                className="text-xs font-medium text-muted underline underline-offset-4 transition hover:text-ink"
+                onClick={() => onChange("")}
+              >
+                Remove
+              </button>
+            ) : null}
+          </div>
+          <p className="text-xs text-muted">JPG or PNG, up to 8MB.</p>
           {error ? <p className="text-xs text-red-700">{error}</p> : null}
         </div>
       </div>

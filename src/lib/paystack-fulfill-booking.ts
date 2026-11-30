@@ -2,6 +2,7 @@ import "server-only";
 import {
   getBookingByDepositReference,
   getBookingById,
+  isBookingPaid,
   markBookingDepositPaid,
 } from "@/lib/bookings-store";
 import { sendBookingEmails } from "@/lib/mail";
@@ -23,6 +24,8 @@ export async function fulfillBookingDeposit(input: {
     return { ok: false, reason: "Booking not found." };
   }
 
+  // Transitions depositPaid: false -> true and resets status to "pending"
+  // (including bookings previously auto-cancelled on an aborted Paystack attempt).
   const result = await markBookingDepositPaid({
     bookingId: booking.id,
     reference: input.reference,
@@ -30,7 +33,7 @@ export async function fulfillBookingDeposit(input: {
     currency: input.currency ?? "NGN",
   });
 
-  if (!result.ok || !result.booking) {
+  if (!result.ok || !result.booking || !isBookingPaid(result.booking)) {
     console.warn(
       "[paystack] booking deposit rejected:",
       booking.id,
@@ -43,7 +46,7 @@ export async function fulfillBookingDeposit(input: {
     };
   }
 
-  if (result.transitioned) {
+  if (result.transitioned === true) {
     try {
       await sendBookingEmails(result.booking);
     } catch (err) {

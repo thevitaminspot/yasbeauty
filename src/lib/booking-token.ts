@@ -9,12 +9,16 @@ export function isValidEmail(email: string): boolean {
 }
 
 function getSigningSecret(): string {
-  return (
+  const secret =
+    process.env.BOOKING_TOKEN_SECRET?.trim() ||
     process.env.PAYSTACK_SECRET_KEY?.trim() ||
     process.env.CLERK_SECRET_KEY?.trim() ||
-    process.env.DATABASE_URL?.trim() ||
-    "local-dev-booking-token-secret"
-  );
+    process.env.DATABASE_URL?.trim();
+  if (secret) return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Booking token signing secret is not configured.");
+  }
+  return "local-dev-booking-token-secret";
 }
 
 /**
@@ -62,14 +66,23 @@ export function assertSameOriginJson(request: Request): string | null {
     return "Content-Type must be application/json.";
   }
 
+  const fetchSite = request.headers.get("sec-fetch-site")?.toLowerCase().trim();
+  if (fetchSite === "cross-site") {
+    return "Cross-origin request rejected.";
+  }
+
   const origin = request.headers.get("origin");
   if (!origin) return null;
 
   try {
     const originUrl = new URL(origin);
+    const forwardedHost = request.headers
+      .get("x-forwarded-host")
+      ?.split(",")[0]
+      ?.trim();
     const host =
-      request.headers.get("x-forwarded-host") ||
-      request.headers.get("host") ||
+      forwardedHost ||
+      request.headers.get("host")?.trim() ||
       new URL(request.url).host;
     if (originUrl.host.toLowerCase() !== host.toLowerCase()) {
       return "Cross-origin request rejected.";

@@ -15,50 +15,35 @@ export function HomeClients() {
   const hasMore = clientWork.length > PREVIEW;
 
   return (
-    <section
-      id="clients"
-      className="border-b border-line bg-paper py-14 sm:py-16 md:py-24"
-    >
-      <div className="mx-auto max-w-7xl px-4 sm:px-5 md:px-8">
-        <Reveal className="flex flex-col gap-5 sm:gap-6 md:flex-row md:items-end md:justify-between">
-          <div className="max-w-xl min-w-0">
-            <p className={ui.eyebrow}>Previous clients</p>
-            <h2 className={`${ui.sectionTitle} mt-3`}>In the chair.</h2>
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-neutral-600 sm:mt-4">
-              Nano brows, lashes, and soft finishes from recent Abuja studio
-              appointments — the same pigments we sell.
-            </p>
-          </div>
+    <section id="clients" className={ui.sectionPadSoft}>
+      <div className={ui.sectionShell}>
+        <Reveal className="flex flex-wrap items-end justify-between gap-4">
+          <h2 className={ui.sectionTitle}>Client work</h2>
 
           <Link
             href="/book"
-            className={`${ui.btnPrimary} hidden w-fit md:inline-flex`}
+            className="inline-flex w-fit shrink-0 items-center gap-1.5 text-[13px] font-medium text-ink transition hover:opacity-65"
           >
-            Book a chair
+            <span>Book a chair</span>
+            <span aria-hidden>→</span>
           </Link>
         </Reveal>
 
-        <div className="mt-6 md:hidden">
-          <Link href="/book" className={`${ui.btnPrimary} w-full`}>
-            Book a chair
-          </Link>
-        </div>
-
-        <ul className="mt-8 grid grid-cols-2 gap-2 sm:mt-10 sm:gap-3 md:mt-12 md:grid-cols-4 md:gap-4">
+        <ul className="mt-10 grid grid-cols-2 gap-4 sm:mt-12 sm:gap-5 md:grid-cols-4">
           {visible.map((shot, index) => (
             <li key={shot.id}>
               <Reveal delay={Math.min(index, 7) * 45}>
                 <figure className="group">
-                  <div className="relative aspect-[3/4] overflow-hidden bg-neutral-200">
+                  <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-white ring-1 ring-black/[0.05]">
                     <Image
                       src={shot.src}
                       alt={shot.alt}
                       fill
-                      className="object-cover object-[50%_18%] transition duration-700 group-hover:scale-[1.03]"
+                      className="object-cover object-[50%_18%] transition duration-700 ease-out group-hover:scale-[1.04]"
                       sizes="(max-width:768px) 50vw, 25vw"
                     />
                   </div>
-                  <figcaption className="mt-2.5 text-[10px] font-medium uppercase tracking-[0.18em] text-neutral-500">
+                  <figcaption className="mt-2.5 text-xs font-medium text-neutral-600">
                     {shot.treatment}
                   </figcaption>
                 </figure>
@@ -68,7 +53,7 @@ export function HomeClients() {
         </ul>
 
         {hasMore ? (
-          <div className="mt-8 flex justify-center sm:mt-10">
+          <div className="mt-10 flex justify-center sm:mt-12">
             <button
               type="button"
               onClick={() => setExpanded((v) => !v)}

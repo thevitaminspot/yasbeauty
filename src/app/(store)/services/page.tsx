@@ -2,7 +2,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { ClientWorkStrip } from "@/components/client-work-strip";
 import { ServicePrice } from "@/components/service-price";
-import { site } from "@/lib/site";
+import { Reveal } from "@/components/ui/reveal";
+import { bookingDepositNaira } from "@/lib/booking-deposit";
+import { editorialImages } from "@/lib/product-images";
+import { formatNairaLabel, site } from "@/lib/site";
 import { getServices } from "@/lib/studio-services";
 import { ui } from "@/lib/ui";
 
@@ -10,126 +13,173 @@ export const metadata = {
   title: "Studio Services",
   description:
     "Book nano brows, lip blush, permanent eyeliner, consultations, and PMU training at Yas Beauty Allure Abuja.",
+  alternates: { canonical: "/services" },
 };
 
 export default async function ServicesPage() {
   const studioServices = await getServices();
-  const hero = studioServices[0];
 
   return (
-    <div>
-      <section className="border-b border-neutral-200">
-        <div className={`${ui.pageShell} grid gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-end lg:gap-14`}>
-          <div>
-            <p className={ui.eyebrow}>Abuja studio</p>
-            <h1 className={`${ui.pageTitle} max-w-[10ch]`}>Chair work.</h1>
-            <p className={`${ui.pageLede} max-w-md`}>
-              Procedures and training with the pigments we sell — booked with a
-              deposit, confirmed by the studio.
+    <div className="bg-paper">
+      <section className="border-b border-line bg-paper">
+        <div
+          className={`${ui.pageShell} grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16`}
+        >
+          <div className="hero-copy min-w-0">
+            <p className={ui.eyebrow}>Abuja PMU Studio</p>
+            <h1 className={`${ui.pageTitle} max-w-[14ch]`}>
+              Private chair work,{" "}
+              <span className={ui.titleMuted}>healed to last.</span>
+            </h1>
+            <p className={ui.pageLede}>
+              Procedures and hands-on training performed with the exact Yas
+              Beauty Allure pigments we stock — mapped to your features, held
+              with a booking deposit, and confirmed directly by our studio.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/book" className={ui.btnPrimary}>
-                Book a chair
+
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Link href="/book" className={`${ui.btnPrimary} group`}>
+                <span>Book a chair</span>
+                <span className={ui.ctaArrowCircle} aria-hidden>
+                  →
+                </span>
               </Link>
-              <a
-                href={`mailto:${site.email}`}
+              <Link
+                href="/book?service=consultation"
                 className={ui.btnSecondary}
               >
-                Email the studio
-              </a>
+                Book a consultation
+              </Link>
             </div>
-            <dl className="mt-10 grid grid-cols-2 gap-6 border-t border-neutral-200 pt-6 text-sm sm:max-w-md">
-              <div>
-                <dt className={ui.eyebrow}>Location</dt>
-                <dd className="mt-2 text-neutral-700">{site.address.full}</dd>
-              </div>
-              <div>
-                <dt className={ui.eyebrow}>Deposit</dt>
-                <dd className="mt-2 text-neutral-700">
-                  ₦15k procedures · ₦250k training
-                </dd>
-              </div>
-            </dl>
+
+            <div className="mt-8 rounded-2xl bg-paper-2 p-5 sm:max-w-lg sm:p-6">
+              <dl className="grid gap-5 sm:grid-cols-2 sm:gap-6">
+                <div>
+                  <dt className={ui.eyebrowPlain}>Deposits</dt>
+                  <dd className="mt-2 text-sm font-medium text-ink">
+                    ₦15,000 procedures · ₦250,000 training
+                  </dd>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
+                    Applied toward your appointment total.
+                  </p>
+                </div>
+                <div>
+                  <dt className={ui.eyebrowPlain}>Studio</dt>
+                  <dd className="mt-2 text-sm font-medium text-ink">
+                    {site.address.full}
+                  </dd>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
+                    Private appointments ·{" "}
+                    <a
+                      href={`mailto:${site.email}`}
+                      className="underline decoration-neutral-300 underline-offset-4 transition hover:text-ink hover:decoration-ink"
+                    >
+                      Email studio
+                    </a>
+                  </p>
+                </div>
+              </dl>
+            </div>
           </div>
 
-          {hero ? (
-            <div className="relative aspect-[4/5] overflow-hidden bg-neutral-100 sm:aspect-[5/4] lg:aspect-[4/5]">
-              <Image
-                src={hero.image}
-                alt={hero.name}
-                fill
-                priority
-                className="object-cover"
-                sizes="(max-width:1024px) 100vw, 45vw"
-              />
-            </div>
-          ) : null}
+          <div className="relative aspect-[4/5] w-full overflow-hidden rounded-3xl bg-paper-2 sm:aspect-[5/4] lg:aspect-[4/5]">
+            <Image
+              src={editorialImages.studioInterior1}
+              alt="Yas Beauty Allure private PMU studio in Abuja"
+              fill
+              priority
+              className="hero-media object-cover"
+              sizes="(max-width:1024px) 100vw, 46vw"
+            />
+          </div>
         </div>
       </section>
 
-      <div className={`${ui.pageShell}`}>
-        <div className="flex items-end justify-between gap-4 border-b border-neutral-200 pb-4">
-          <div>
-            <p className={ui.eyebrow}>Menu</p>
-            <h2 className="mt-2 font-serif text-[clamp(1.5rem,4vw,2rem)] font-medium tracking-[-0.02em]">
-              {studioServices.length} services
-            </h2>
-          </div>
-          <Link href="/book" className={`${ui.btnGhost} hidden sm:inline-flex`}>
-            Skip to booking →
-          </Link>
-        </div>
+      <section className={ui.sectionPad}>
+        <div className={ui.sectionShell}>
+          <Reveal className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className={ui.eyebrow}>Service Menu</p>
+              <h2 className={`${ui.sectionTitle} mt-4`}>
+                Chair work & training,{" "}
+                <span className={ui.titleMuted}>
+                  {studioServices.length} offerings.
+                </span>
+              </h2>
+            </div>
+            <Link
+              href="/book"
+              className={`${ui.btnGhost} w-fit sm:inline-flex`}
+            >
+              Skip to booking →
+            </Link>
+          </Reveal>
 
-        <ul className="divide-y divide-neutral-200">
-          {studioServices.map((service) => (
-            <li key={service.id}>
-              <article className="grid gap-5 py-8 sm:grid-cols-[7.5rem_1fr_auto] sm:items-center sm:gap-8 sm:py-9">
-                <Link
-                  href={`/book?service=${service.slug}`}
-                  className="relative aspect-[4/5] overflow-hidden bg-neutral-100 sm:aspect-square"
-                >
-                  <Image
-                    src={service.image}
-                    alt=""
-                    fill
-                    className="object-cover transition duration-500 hover:scale-[1.03]"
-                    sizes="120px"
-                  />
-                </Link>
-                <div className="min-w-0">
-                  <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-500">
-                    {service.duration}
-                  </p>
-                  <h3 className="mt-1 font-serif text-2xl font-medium italic tracking-tight">
+          <ul className="mt-10 grid gap-5 lg:grid-cols-2">
+            {studioServices.map((service, index) => (
+              <li key={service.id} className="flex">
+                <Reveal delay={Math.min(index, 5) * 45} className="flex w-full">
+                  <article className="group flex w-full flex-col gap-5 rounded-3xl border border-line bg-white p-4 transition-colors duration-200 hover:border-neutral-300 sm:flex-row sm:items-stretch sm:gap-6 sm:p-5">
                     <Link
                       href={`/book?service=${service.slug}`}
-                      className="hover:opacity-70"
+                      className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-2xl bg-paper-2 sm:aspect-[4/5] sm:w-40 md:w-44"
                     >
-                      {service.name}
+                      <Image
+                        src={service.image}
+                        alt={service.name}
+                        fill
+                        className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                        sizes="(max-width:640px) 100vw, 180px"
+                      />
                     </Link>
-                  </h3>
-                  <p className="mt-2 max-w-xl text-sm leading-relaxed text-neutral-600">
-                    {service.summary}
-                  </p>
-                </div>
-                <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end sm:justify-center">
-                  <p className="text-sm font-medium tabular-nums">
-                    <ServicePrice service={service} />
-                  </p>
-                  <Link
-                    href={`/book?service=${service.slug}`}
-                    className={`${ui.btnSecondary} !min-h-11 !px-5 !py-2.5`}
-                  >
-                    Book
-                  </Link>
-                </div>
-              </article>
-            </li>
-          ))}
-        </ul>
 
-        <ClientWorkStrip limit={6} />
-      </div>
+                    <div className="flex min-w-0 flex-1 flex-col justify-between gap-5">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center rounded-full bg-paper-2 px-3 py-1 text-[11px] font-medium text-neutral-700">
+                            {service.duration}
+                          </span>
+                          <span className="text-xs text-muted tabular-nums">
+                            {formatNairaLabel(bookingDepositNaira(service))}{" "}
+                            deposit
+                          </span>
+                        </div>
+
+                        <h3 className="mt-3 font-sans text-xl font-semibold tracking-[-0.02em] text-ink sm:text-2xl">
+                          <Link
+                            href={`/book?service=${service.slug}`}
+                            className="transition hover:opacity-70"
+                          >
+                            {service.name}
+                          </Link>
+                        </h3>
+
+                        <p className="mt-2 text-sm leading-relaxed text-neutral-600">
+                          {service.description}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                        <p className={ui.price}>
+                          <ServicePrice service={service} />
+                        </p>
+                        <Link
+                          href={`/book?service=${service.slug}`}
+                          className={`${ui.btnSecondary} !min-h-10 !px-5 !py-2 text-xs`}
+                        >
+                          Book now →
+                        </Link>
+                      </div>
+                    </div>
+                  </article>
+                </Reveal>
+              </li>
+            ))}
+          </ul>
+
+          <ClientWorkStrip limit={6} />
+        </div>
+      </section>
     </div>
   );
 }

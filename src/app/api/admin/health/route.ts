@@ -1,13 +1,15 @@
-import { sql } from "drizzle-orm";
+import { count, eq, inArray, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import {
+  bookings as bookingsTable,
+  messages as messagesTable,
+  orders as ordersTable,
+  products as productsTable,
+  services as servicesTable,
+} from "@/db/schema";
 import { isAuthEnabled } from "@/lib/auth-config";
 import { isMailConfigured } from "@/lib/mail";
-import { readBookings } from "@/lib/bookings-store";
 import { readDeliverySettings } from "@/lib/delivery-store";
-import { readMessages } from "@/lib/messages-store";
-import { readOrders } from "@/lib/orders-store";
-import { readProducts } from "@/lib/products-store";
-import { readServices } from "@/lib/services-store";
 import { isStoreAdmin } from "@/lib/store-admin";
 import { isUpstashRateLimitEnabled } from "@/lib/rate-limit";
 import { getDb, isDatabaseConfigured } from "@/db";
@@ -89,22 +91,40 @@ export async function GET() {
       }
 
       try {
-        const [products, orders, bookings, delivery, messages, services] =
-          await Promise.all([
-            readProducts(),
-            readOrders(),
-            readBookings(),
-            readDeliverySettings(),
-            readMessages(),
-            readServices(),
-          ]);
+        const db = getDb();
+        const [
+          productRows,
+          orderRows,
+          bookingRows,
+          delivery,
+          messageRows,
+          serviceRows,
+        ] = await Promise.all([
+          db.select({ value: count() }).from(productsTable),
+          db
+            .select({ value: count() })
+            .from(ordersTable)
+            .where(inArray(ordersTable.status, ["success", "paid"])),
+          db
+            .select({ value: count() })
+            .from(bookingsTable)
+            .where(eq(bookingsTable.depositPaid, true)),
+          readDeliverySettings(),
+          db.select({ value: count() }).from(messagesTable),
+          db.select({ value: count() }).from(servicesTable),
+        ]);
+        const productsCount = productRows[0]?.value ?? 0;
+        const ordersCount = orderRows[0]?.value ?? 0;
+        const bookingsCount = bookingRows[0]?.value ?? 0;
+        const servicesCount = serviceRows[0]?.value ?? 0;
+        const messagesCount = messageRows[0]?.value ?? 0;
         const areas = delivery.abujaAreas?.length ?? 0;
         checks.push({
           id: "shop-data",
           label: "Shop data readable",
           group: "backend",
           ok: true,
-          detail: `${products.length} products · ${orders.length} orders · ${bookings.length} bookings · ${services.length} services · ${areas} Abuja areas · ${messages.length} messages`,
+          detail: `${productsCount} products · ${ordersCount} orders · ${bookingsCount} bookings · ${servicesCount} services · ${areas} Abuja areas · ${messagesCount} messages`,
         });
       } catch (error) {
         console.error("[health] shop data read failed:", error);

@@ -1,69 +1,87 @@
 "use client";
 
 import Link from "next/link";
-import { AccountMenu } from "@/components/account-menu";
-import { SiteSearch } from "@/components/site-search";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { AccountMenu } from "@/components/account-menu";
 import { Logo } from "@/components/logo";
+import { SiteSearch } from "@/components/site-search";
 import { useCart } from "@/context/cart-context";
 import { ui } from "@/lib/ui";
 
-const links = [
-  { href: "/shop", label: "Shop" },
-  { href: "/services", label: "Services" },
-  { href: "/book", label: "Book" },
-  { href: "/contact", label: "Contact" },
-];
+const NAV_LINKS = [
+  {
+    href: "/shop",
+    label: "Shop",
+    matches: (p: string) =>
+      p.startsWith("/shop") ||
+      p.startsWith("/collections") ||
+      p.startsWith("/products"),
+  },
+  {
+    href: "/services",
+    label: "Services",
+    matches: (p: string) => p.startsWith("/services"),
+  },
+  {
+    href: "/book",
+    label: "Book",
+    matches: (p: string) => p.startsWith("/book"),
+  },
+  {
+    href: "/contact",
+    label: "Contact",
+    matches: (p: string) => p.startsWith("/contact"),
+  },
+] as const;
 
 export function SiteHeader() {
   const pathname = usePathname();
   const { itemCount, ready: cartReady } = useCart();
   const bagCount = cartReady ? itemCount : 0;
-  const [open, setOpen] = useState(false);
+  const [openPath, setOpenPath] = useState<string | null>(null);
+  const mobileOpen = openPath === pathname;
   const menuId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpenPath(null);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
-    if (!open) return;
+    if (!mobileOpen) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     closeRef.current?.focus();
-
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
-    }
-    window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = previous;
-      window.removeEventListener("keydown", onKey);
     };
-  }, [open]);
-
-  function closeMenu() {
-    setOpen(false);
-  }
+  }, [mobileOpen]);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/10 bg-black text-white">
-      <div className="mx-auto flex h-[var(--header-h)] max-w-7xl items-center gap-3 px-3.5 sm:gap-4 sm:px-5 md:gap-6 md:px-8">
-        <Logo className="min-w-0 flex-1 pr-1" variant="inverse" />
+    <header className="sticky top-0 z-50 border-b border-line bg-white/95 text-ink backdrop-blur-md">
+      <div className="mx-auto flex h-[var(--header-h)] max-w-[1340px] items-center justify-between gap-3 px-4 sm:gap-5 sm:px-6 lg:px-10">
+        {/* Left: Brand mark */}
+        <Logo className="shrink-0" variant="default" />
 
-        <nav className="hidden items-center gap-7 lg:flex" aria-label="Main">
-          {links.map((link) => {
-            const active =
-              pathname === link.href ||
-              (link.href !== "/" && pathname.startsWith(link.href));
+        {/* Center: 4 direct single-click links */}
+        <nav className="hidden items-center gap-8 lg:flex" aria-label="Main">
+          {NAV_LINKS.map((link) => {
+            const active = link.matches(pathname);
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={`text-xs font-medium uppercase tracking-[0.2em] transition-colors ${
-                  active ? "text-white" : "text-neutral-400 hover:text-white"
+                className={`text-[13px] tracking-[-0.005em] transition-colors ${
+                  active
+                    ? "font-semibold text-ink"
+                    : "font-medium text-neutral-500 hover:text-ink"
                 }`}
               >
                 {link.label}
@@ -72,18 +90,25 @@ export function SiteHeader() {
           })}
         </nav>
 
+        {/* Right: Quiet search + Bag + Hairline Divider + Sign In Pill */}
         <div className="nav-actions shrink-0">
-          <SiteSearch tone="dark" className="hidden w-48 xl:block xl:w-56" />
+          <SiteSearch
+            tone="light"
+            className="mr-1 hidden w-44 lg:block xl:w-52"
+          />
 
-          {/* Account, then bag (standard retail: bag rightmost before menu) */}
-          <AccountMenu inverse />
+          <Link
+            href="/search"
+            className="nav-icon text-ink transition hover:bg-paper-2 lg:hidden"
+            aria-label="Search"
+          >
+            <SearchIcon />
+          </Link>
 
           <Link
             href="/cart"
-            className="nav-icon relative text-white transition hover:opacity-60"
-            aria-label={
-              bagCount > 0 ? `Bag, ${bagCount} items` : "Bag"
-            }
+            className="nav-icon relative text-ink transition hover:bg-paper-2"
+            aria-label={bagCount > 0 ? `Bag, ${bagCount} items` : "Bag"}
           >
             <BagIcon />
             {bagCount > 0 ? (
@@ -93,120 +118,136 @@ export function SiteHeader() {
             ) : null}
           </Link>
 
+          <span
+            className="mx-1.5 hidden h-5 w-px bg-line sm:inline-block"
+            aria-hidden
+          />
+
+          <div className="hidden sm:block">
+            <AccountMenu />
+          </div>
+
           <button
             type="button"
-            className="nav-menu-toggle text-white transition hover:opacity-60 lg:hidden"
-            aria-expanded={open}
+            className="nav-menu-toggle ml-1 text-ink transition hover:bg-paper-2 lg:hidden"
+            aria-expanded={mobileOpen}
             aria-controls={menuId}
-            aria-label={open ? "Close menu" : "Open menu"}
-            onClick={() => setOpen((v) => !v)}
+            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            onClick={() =>
+              setOpenPath((curr) => (curr === pathname ? null : pathname))
+            }
           >
-            {open ? <CloseIcon /> : <MenuIcon />}
+            {mobileOpen ? <CloseIcon /> : <MenuIcon />}
           </button>
         </div>
       </div>
 
-      {open ? (
+      {/* Mobile Drawer — Crisp Uncluttered White */}
+      {mobileOpen ? (
         <div
           id={menuId}
-          className="nav-mobile-drawer fixed inset-0 z-[60] flex flex-col bg-black lg:hidden"
+          className="nav-mobile-drawer fixed inset-0 z-[60] flex flex-col bg-white text-ink lg:hidden"
           role="dialog"
           aria-modal="true"
           aria-label="Menu"
         >
-          <div className="flex h-[var(--header-h)] shrink-0 items-center justify-between gap-3 border-b border-white/10 px-3.5 sm:px-5">
-            <Logo className="min-w-0 flex-1 pr-2" variant="inverse" />
+          <div className="flex h-[var(--header-h)] shrink-0 items-center justify-between gap-3 border-b border-line px-4 sm:px-6">
+            <Logo variant="default" />
             <button
               ref={closeRef}
               type="button"
-              className="nav-icon text-white transition hover:opacity-60"
+              className="nav-icon text-ink transition hover:bg-paper-2"
               aria-label="Close menu"
-              onClick={closeMenu}
+              onClick={() => setOpenPath(null)}
             >
               <CloseIcon />
             </button>
           </div>
 
-          <nav
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-8 pt-6 sm:px-8"
-            aria-label="Mobile"
-          >
-            <ul className="flex flex-col">
-              {links.map((link) => {
-                const active =
-                  pathname === link.href ||
-                  (link.href !== "/" && pathname.startsWith(link.href));
-                return (
-                  <li key={link.href}>
-                    <Link
-                      href={link.href}
-                      className={`block border-b border-white/10 py-5 font-serif text-[1.75rem] italic leading-none tracking-tight transition sm:text-[2rem] ${
-                        active ? "text-white" : "text-neutral-400"
-                      }`}
-                      onClick={closeMenu}
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-8 pt-6 sm:px-8">
+            <SiteSearch
+              tone="light"
+              compact
+              onNavigate={() => setOpenPath(null)}
+            />
 
-            <ul className="mt-8 space-y-1">
-              <li>
-                <Link
-                  href="/search"
-                  className="flex min-h-11 items-center text-sm uppercase tracking-[0.2em] text-neutral-400 transition hover:text-white"
-                  onClick={closeMenu}
-                >
-                  Search
-                </Link>
-              </li>
-              <li>
+            <nav className="mt-8" aria-label="Mobile">
+              <ul className="flex flex-col divide-y divide-line">
+                {NAV_LINKS.map((link) => {
+                  const active = link.matches(pathname);
+                  return (
+                    <li key={link.href}>
+                      <Link
+                        href={link.href}
+                        onClick={() => setOpenPath(null)}
+                        className={`flex items-center justify-between py-4 text-2xl font-semibold tracking-tight transition ${
+                          active ? "text-ink" : "text-neutral-500 hover:text-ink"
+                        }`}
+                      >
+                        <span>{link.label}</span>
+                        <span className="text-base text-neutral-400">→</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="mt-8 flex flex-wrap items-center gap-2.5 border-t border-line pt-6">
                 <Link
                   href="/sign-in"
-                  className="flex min-h-11 items-center text-sm uppercase tracking-[0.2em] text-neutral-400 transition hover:text-white"
-                  onClick={closeMenu}
+                  onClick={() => setOpenPath(null)}
+                  className="rounded-full border border-neutral-300 px-4 py-2 text-xs font-medium text-ink"
                 >
                   Sign in
                 </Link>
-              </li>
-              <li>
                 <Link
                   href="/account/orders"
-                  className="flex min-h-11 items-center text-sm uppercase tracking-[0.2em] text-neutral-400 transition hover:text-white"
-                  onClick={closeMenu}
+                  onClick={() => setOpenPath(null)}
+                  className="rounded-full border border-line px-4 py-2 text-xs font-medium text-neutral-600"
                 >
-                  My orders
+                  Orders
                 </Link>
-              </li>
-              <li>
                 <Link
-                  href="/cart"
-                  className="flex min-h-11 items-center text-sm uppercase tracking-[0.2em] text-neutral-400 transition hover:text-white"
-                  onClick={closeMenu}
+                  href="/account/bookings"
+                  onClick={() => setOpenPath(null)}
+                  className="rounded-full border border-line px-4 py-2 text-xs font-medium text-neutral-600"
                 >
-                  Bag
-                  {bagCount > 0 ? (
-                    <span className="ml-2 text-white">({bagCount})</span>
-                  ) : null}
+                  Bookings
                 </Link>
-              </li>
-            </ul>
-          </nav>
+              </div>
+            </nav>
+          </div>
 
-          <div className="shrink-0 border-t border-white/10 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-8">
+          <div className="shrink-0 border-t border-line bg-white px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-8">
             <Link
               href="/book"
-              onClick={closeMenu}
-              className={`${ui.btnPrimaryOnInk} w-full`}
+              onClick={() => setOpenPath(null)}
+              className={`${ui.btnPrimary} group w-full`}
             >
-              Book studio
+              <span>Book studio</span>
+              <span className={ui.ctaArrowCircle} aria-hidden>
+                →
+              </span>
             </Link>
           </div>
         </div>
       ) : null}
     </header>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      aria-hidden
+    >
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16.5 16.5 20 20" strokeLinecap="round" />
+    </svg>
   );
 }
 
@@ -216,10 +257,10 @@ function MenuIcon() {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.6"
+      strokeWidth="1.7"
       aria-hidden
     >
-      <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
+      <path d="M4 7.5h16M4 12h16M4 16.5h16" strokeLinecap="round" />
     </svg>
   );
 }
@@ -230,7 +271,7 @@ function CloseIcon() {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.6"
+      strokeWidth="1.7"
       aria-hidden
     >
       <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
@@ -244,7 +285,7 @@ function BagIcon() {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.6"
+      strokeWidth="1.7"
       aria-hidden
     >
       <path
