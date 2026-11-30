@@ -1,4 +1,4 @@
-# Yas Beauty Allure — E-commerce
+# Yas Beauty Allure — E-commerce.
 
 Monochrome (black & white) **UI** for Yas Beauty Allure — product photography stays in full color.
 
