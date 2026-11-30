@@ -36,8 +36,17 @@ export default function ContactPage() {
               {site.address.full}
             </p>
             <p className="mt-1.5 text-sm text-muted">
-              Private appointments & local pickup by confirmation.
+              Private appointments &amp; local pickup by confirmation.
             </p>
+            <a
+              href={site.address.mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-ink underline decoration-neutral-300 underline-offset-4 transition hover:decoration-ink"
+            >
+              <span>Open in Google Maps</span>
+              <span aria-hidden>↗</span>
+            </a>
           </div>
         </div>
 

@@ -34,7 +34,7 @@ export function SiteFooter() {
             <Logo variant="inverse" />
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-neutral-400">
               Sterile nano pigments for melanin-rich skin and private PMU
-              appointments in Abuja — est. 2019.
+              appointments at {site.address.label} — est. 2019.
             </p>
             <ContactIconRow tone="onDark" className="mt-6" />
           </div>
@@ -102,7 +102,14 @@ export function SiteFooter() {
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-[1340px] flex-col gap-1 px-4 py-5 text-xs text-neutral-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-10">
           <p>© 2026 {site.name}</p>
-          <p>{site.address.label}</p>
+          <a
+            href={site.address.mapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="transition hover:text-neutral-300"
+          >
+            {site.address.full} ↗
+          </a>
         </div>
       </div>
     </footer>

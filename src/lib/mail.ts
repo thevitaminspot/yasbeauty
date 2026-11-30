@@ -233,7 +233,7 @@ function layout(title: string, bodyHtml: string) {
                     </td>
                     <td style="vertical-align:middle">
                       <span style="display:block;font-family:Georgia,'Times New Roman',serif;font-size:18px;line-height:1.2;color:#ffffff">${escapeHtml(site.name)}</span>
-                      <span style="display:block;margin-top:4px;font-family:${sans};font-size:10px;letter-spacing:0.18em;text-transform:uppercase;color:#a3a3a3">Abuja · Nigeria</span>
+                      <span style="display:block;margin-top:4px;font-family:${sans};font-size:10px;letter-spacing:0.18em;text-transform:uppercase;color:#a3a3a3">${escapeHtml(site.address.label)}</span>
                     </td>
                   </tr>
                 </table>

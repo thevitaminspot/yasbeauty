@@ -57,6 +57,15 @@ export default function BookPage(props: Props) {
             <div>
               <dt className={ui.eyebrowPlain}>Studio location</dt>
               <dd className="mt-2 font-medium text-ink">{site.address.full}</dd>
+              <a
+                href={site.address.mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-neutral-600 underline decoration-neutral-300 underline-offset-4 transition hover:text-ink hover:decoration-ink"
+              >
+                <span>Get directions</span>
+                <span aria-hidden>↗</span>
+              </a>
             </div>
           </dl>
 

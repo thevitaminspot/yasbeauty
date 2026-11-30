@@ -7,6 +7,13 @@ import { ui } from "@/lib/ui";
 
 const channels = [
   {
+    key: "studio",
+    label: "Studio",
+    value: site.address.label,
+    href: site.address.mapsUrl,
+    external: true,
+  },
+  {
     key: "whatsapp",
     label: "WhatsApp",
     value: site.phone,
@@ -56,14 +63,19 @@ export function HomeContact() {
                   className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/55 via-black/15 to-transparent"
                   aria-hidden
                 />
-                <div className="absolute inset-x-4 bottom-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/92 px-4 py-3 backdrop-blur-md ring-1 ring-black/[0.06]">
+                <a
+                  href={site.address.mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group/map absolute inset-x-4 bottom-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/92 px-4 py-3 backdrop-blur-md ring-1 ring-black/[0.06] transition hover:bg-white"
+                >
                   <p className="font-sans text-sm font-semibold tracking-[-0.015em] text-ink">
-                    {site.address.full}
+                    {site.address.label}
                   </p>
-                  <p className="text-[11px] font-medium text-muted">
-                    Est. 2019 · By appointment
+                  <p className="text-[11px] font-medium text-muted transition group-hover/map:text-ink">
+                    Directions ↗
                   </p>
-                </div>
+                </a>
               </div>
             </div>
           </Reveal>

@@ -57,10 +57,12 @@ export default async function HomePage() {
     sameAs: [site.instagram],
     address: {
       "@type": "PostalAddress",
-      addressLocality: "Abuja",
-      addressRegion: "FCT",
+      streetAddress: site.address.street,
+      addressLocality: site.address.city,
+      addressRegion: site.address.region,
       addressCountry: "NG",
     },
+    hasMap: site.address.mapsUrl,
     areaServed: [
       { "@type": "City", name: "Abuja" },
       { "@type": "Country", name: "Nigeria" },
