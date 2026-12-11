@@ -23,9 +23,10 @@ async function getClerkHandler(): Promise<ProxyHandler> {
     "@clerk/nextjs/server"
   );
 
-  const isAdminApi = createRouteMatcher(["/api/admin(.*)"]);
+  const isAdminApi = createRouteMatcher(["/api/admin(.*)", "/api/mail(.*)"]);
   const isProtectedPage = createRouteMatcher([
     "/admin(.*)",
+    "/mail(.*)",
     "/account(.*)",
   ]);
 
@@ -49,7 +50,8 @@ async function getClerkHandler(): Promise<ProxyHandler> {
 export default async function proxy(req: NextRequest, event: NextFetchEvent) {
   if (!isAuthEnabled()) {
     if (
-      req.nextUrl.pathname.startsWith("/api/admin") &&
+      (req.nextUrl.pathname.startsWith("/api/admin") ||
+        req.nextUrl.pathname.startsWith("/api/mail")) &&
       !isDevBypass()
     ) {
       return NextResponse.json(

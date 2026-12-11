@@ -87,6 +87,15 @@ function IconMail(props: IconProps) {
   );
 }
 
+function IconInbox(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" {...props}>
+      <path d="M4 13V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7" strokeLinejoin="round" />
+      <path d="M3.5 13h5l1.5 2.5h4l1.5-2.5h5v5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-5Z" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function IconPeople(props: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" {...props}>
@@ -170,6 +179,7 @@ const primaryLinks: NavLink[] = [
   { href: "/admin/customers", label: "Customers", icon: IconPeople, group: "Shop" },
   { href: "/admin/products", label: "Products", icon: IconPackage, group: "Shop" },
   { href: "/admin/messages", label: "Messages", icon: IconMail, group: "Inbox" },
+  { href: "/mail", label: "Webmail", icon: IconInbox, group: "Inbox" },
 ];
 
 const settingsLinks: NavLink[] = [

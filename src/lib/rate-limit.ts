@@ -85,6 +85,22 @@ export const RATE_LIMITS = {
     limit: envInt("RATE_LIMIT_VERIFY", 40),
     windowMs: envInt("RATE_LIMIT_VERIFY_WINDOW_MS", 10 * 60 * 1000),
   },
+  webhook: {
+    limit: envInt("RATE_LIMIT_WEBHOOK", 180),
+    windowMs: envInt("RATE_LIMIT_WEBHOOK_WINDOW_MS", 60 * 1000),
+  },
+  webhookReject: {
+    limit: envInt("RATE_LIMIT_WEBHOOK_REJECT", 30),
+    windowMs: envInt("RATE_LIMIT_WEBHOOK_REJECT_WINDOW_MS", 60 * 1000),
+  },
+  mailSend: {
+    limit: envInt("RATE_LIMIT_MAIL_SEND", 25),
+    windowMs: envInt("RATE_LIMIT_MAIL_SEND_WINDOW_MS", 10 * 60 * 1000),
+  },
+  mailMutate: {
+    limit: envInt("RATE_LIMIT_MAIL_MUTATE", 120),
+    windowMs: envInt("RATE_LIMIT_MAIL_MUTATE_WINDOW_MS", 60 * 1000),
+  },
 } as const;
 
 export type RateLimitBucket = keyof typeof RATE_LIMITS;
@@ -224,6 +240,16 @@ export async function enforceRateLimitAsync(
   bucket: RateLimitBucket,
 ) {
   const result = await checkRateLimitAsync(bucket, clientIp(request));
+  if (result.ok) return null;
+  return rateLimitedJson(result);
+}
+
+/** Shared Redis (Upstash) when configured, keyed by an explicit identity (e.g. user email or IP). */
+export async function enforceRateLimitForIdentity(
+  bucket: RateLimitBucket,
+  identity: string,
+) {
+  const result = await checkRateLimitAsync(bucket, identity);
   if (result.ok) return null;
   return rateLimitedJson(result);
 }

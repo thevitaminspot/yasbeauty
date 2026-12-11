@@ -6,7 +6,9 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
+import type { MailAttachment } from "@/lib/mail-attachments";
 
 export const products = pgTable(
   "products",
@@ -186,3 +188,104 @@ export const trainingSettings = pgTable("training_settings", {
     .notNull()
     .defaultNow(),
 });
+
+export type MailDirection = "INBOUND" | "OUTBOUND";
+export type MailFolder = "INBOX" | "SENT" | "DRAFTS" | "ARCHIVE" | "TRASH";
+
+export const mailboxes = pgTable("mailboxes", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  localPart: text("local_part").notNull().unique(),
+  label: text("label"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const mailboxAssignments = pgTable(
+  "mailbox_assignments",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    localPart: text("local_part")
+      .notNull()
+      .references(() => mailboxes.localPart, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    userEmail: text("user_email").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("mailbox_assignments_local_part_user_email_idx").on(
+      table.localPart,
+      table.userEmail,
+    ),
+    index("mailbox_assignments_user_email_idx").on(table.userEmail),
+  ],
+);
+
+export const mailMessages = pgTable(
+  "mail_messages",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    mailbox: text("mailbox").notNull(),
+    direction: text("direction").$type<MailDirection>().notNull(),
+    folder: text("folder").$type<MailFolder>().notNull().default("INBOX"),
+    starred: boolean("starred").notNull().default(false),
+    resendId: text("resend_id").unique(),
+    messageId: text("message_id"),
+    threadKey: text("thread_key").notNull(),
+    fromAddress: text("from_address").notNull(),
+    toAddresses: text("to_addresses").array().notNull(),
+    ccAddresses: text("cc_addresses").array().notNull().default([]),
+    bccAddresses: text("bcc_addresses").array().notNull().default([]),
+    subject: text("subject").notNull(),
+    snippet: text("snippet"),
+    textBody: text("text_body"),
+    htmlBody: text("html_body"),
+    hasAttachments: boolean("has_attachments").notNull().default(false),
+    attachments: jsonb("attachments").$type<MailAttachment[] | null>(),
+    rawHeaders: jsonb("raw_headers").$type<Record<string, string> | null>(),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index("mail_messages_mailbox_folder_updated_at_idx").on(
+      table.mailbox,
+      table.folder,
+      table.updatedAt,
+    ),
+    index("mail_messages_mailbox_folder_created_at_idx").on(
+      table.mailbox,
+      table.folder,
+      table.createdAt,
+    ),
+    index("mail_messages_mailbox_folder_read_at_idx").on(
+      table.mailbox,
+      table.folder,
+      table.readAt,
+    ),
+    index("mail_messages_thread_key_created_at_idx").on(
+      table.threadKey,
+      table.createdAt,
+    ),
+    index("mail_messages_message_id_idx").on(table.messageId),
+    index("mail_messages_folder_updated_at_idx").on(
+      table.folder,
+      table.updatedAt,
+    ),
+  ],
+);

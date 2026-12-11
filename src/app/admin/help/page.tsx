@@ -87,8 +87,9 @@ const sections = [
     linkLabel: "Go to Customers",
     steps: [
       "Customers lists people from paid orders — useful for follow-up.",
-      "Messages holds contact-form submissions from the website. Reply from your email client.",
-      "View shop (sidebar) opens the live storefront so you can check what customers see.",
+      "Messages holds contact-form submissions from the website.",
+      "Webmail (/mail) lets you send and receive custom-domain mail (@yasbeautyallure.com) and assign inboxes to staff at /mail/manage.",
+      "View storefront (sidebar) opens the live shop so you can check what customers see.",
     ],
   },
   {

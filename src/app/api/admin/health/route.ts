@@ -9,6 +9,7 @@ import {
 } from "@/db/schema";
 import { isAuthEnabled } from "@/lib/auth-config";
 import { isMailConfigured } from "@/lib/mail";
+import { getMailDomain } from "@/lib/mailboxes";
 import { readDeliverySettings } from "@/lib/delivery-store";
 import { isStoreAdmin } from "@/lib/store-admin";
 import { isUpstashRateLimitEnabled } from "@/lib/rate-limit";
@@ -206,6 +207,14 @@ export async function GET() {
         "RESEND_FROM",
         configured(process.env.RESEND_FROM) || mailOk,
         resendFrom,
+      ],
+      [
+        "resend-webhook",
+        "RESEND_WEBHOOK_SECRET",
+        configured(process.env.RESEND_WEBHOOK_SECRET),
+        configured(process.env.RESEND_WEBHOOK_SECRET)
+          ? `Inbound webmail ready (@${getMailDomain()})`
+          : `Needed for inbound @${getMailDomain()} webmail (see RESEND_DOMAIN.md)`,
       ],
       [
         "app-url",
