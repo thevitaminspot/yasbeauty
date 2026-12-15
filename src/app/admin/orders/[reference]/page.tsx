@@ -1,10 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OrderFulfillmentControls } from "@/components/admin/order-fulfillment-controls";
+import { OrderTrackingLinkCard } from "@/components/admin/order-tracking-link-card";
 import { AdminPageHeader, AdminPanel } from "@/components/admin/ui";
 import { fulfillmentLabel } from "@/lib/delivery-types";
 import { formatNaira } from "@/lib/format";
-import { getOrderByReference } from "@/lib/orders-store";
+import {
+  ensureOrderAccessToken,
+  getOrderByReference,
+} from "@/lib/orders-store";
+import { getCanonicalSiteUrl } from "@/lib/site";
 import { requireAdminPage } from "@/lib/store-admin";
 
 export const instant = false;
@@ -42,6 +47,8 @@ export default async function AdminOrderDetailPage({ params }: PageProps) {
     notFound();
   }
 
+  const accessToken = await ensureOrderAccessToken(order);
+  const canonicalOrigin = getCanonicalSiteUrl();
   const addressLine = [order.customer.address, order.customer.city]
     .filter(Boolean)
     .join(", ");
@@ -64,7 +71,8 @@ export default async function AdminOrderDetailPage({ params }: PageProps) {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-        <AdminPanel className="p-6">
+        <div className="min-w-0 space-y-5">
+          <AdminPanel className="p-6">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-5">
             <div className="flex flex-wrap items-center gap-2">
               <p className="font-mono text-xs font-medium text-ink">
@@ -157,6 +165,12 @@ export default async function AdminOrderDetailPage({ params }: PageProps) {
             ))}
           </ul>
         </AdminPanel>
+
+        <OrderTrackingLinkCard
+          token={accessToken}
+          canonicalOrigin={canonicalOrigin}
+        />
+        </div>
 
         <AdminPanel className="h-fit p-6">
           <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">

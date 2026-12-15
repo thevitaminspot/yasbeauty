@@ -46,6 +46,7 @@ export async function GET(request: Request) {
     const meta = (result.data.metadata ?? {}) as Record<string, unknown>;
     const kind = String(meta.kind ?? "");
     const payStatus = result.data.status;
+    let trackingToken: string | undefined;
 
     if (payStatus === "success") {
       if (kind === "booking_deposit") {
@@ -83,6 +84,7 @@ export async function GET(request: Request) {
             { status: 400 },
           );
         }
+        trackingToken = fulfilled.accessToken;
       }
     }
 
@@ -90,6 +92,7 @@ export async function GET(request: Request) {
       {
         status: payStatus,
         reference: result.data.reference,
+        trackingToken,
         amount: result.data.amount,
         currency: result.data.currency,
         kind: kind === "booking_deposit" ? "booking_deposit" : "order",

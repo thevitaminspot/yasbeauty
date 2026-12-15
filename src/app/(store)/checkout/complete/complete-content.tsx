@@ -11,7 +11,12 @@ import { ui } from "@/lib/ui";
 type VerifyState =
   | { status: "loading"; hint: string }
   | { status: "pending"; reference: string; message: string }
-  | { status: "success"; reference: string; amount: number }
+  | {
+      status: "success";
+      reference: string;
+      trackingToken?: string;
+      amount: number;
+    }
   | { status: "failed"; message: string; reference?: string };
 
 const PENDING_POLL_MS = 2500;
@@ -24,6 +29,7 @@ async function verifyReference(reference: string) {
   const data = (await res.json()) as {
     status?: string;
     reference?: string;
+    trackingToken?: string;
     amount?: number;
     error?: string;
   };
@@ -78,6 +84,7 @@ export function CheckoutCompleteContent() {
             state: {
               status: "success",
               reference: data.reference ?? ref,
+              trackingToken: data.trackingToken,
               amount: data.amount ?? 0,
             },
           });
@@ -303,10 +310,14 @@ export function CheckoutCompleteContent() {
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Link
-            href={`/account/orders/${encodeURIComponent(state.reference)}`}
+            href={
+              state.trackingToken
+                ? `/orders/${encodeURIComponent(state.trackingToken)}`
+                : `/account/orders/${encodeURIComponent(state.reference)}`
+            }
             className={`${ui.btnPrimary} group`}
           >
-            <span>View order</span>
+            <span>Track order</span>
             <span className={ui.ctaArrowCircle} aria-hidden>
               →
             </span>

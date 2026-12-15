@@ -24,6 +24,7 @@ export const products = pgTable(
     wasPrice: integer("was_price"),
     volume: text("volume").notNull(),
     stock: integer("stock").notNull().default(0),
+    isActive: boolean("is_active").notNull().default(true),
     tagline: text("tagline").notNull(),
     description: text("description").notNull(),
     image: text("image").notNull(),
@@ -64,6 +65,8 @@ export const orders = pgTable(
   "orders",
   {
     reference: text("reference").primaryKey(),
+    /** Unguessable public customer tracking token (/orders/[token]) */
+    accessToken: text("access_token").unique(),
     /** Paystack payment status (e.g. success) */
     status: text("status").notNull(),
     /** Fulfilment workflow after payment */

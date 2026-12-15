@@ -132,7 +132,9 @@ export async function POST(request: Request) {
   try {
     resolved = Array.from(quantitiesById.entries()).map(([id, quantity]) => {
       const product = catalog.find((p) => p.id === id);
-      if (!product) throw new Error("One or more items in your bag are unavailable.");
+      if (!product || product.isActive === false) {
+        throw new Error("One or more items in your bag are unavailable.");
+      }
       const stock = Math.max(0, Math.floor(product.stock ?? 0));
       if (stock <= 0) {
         throw new Error(`${product.name} is out of stock.`);

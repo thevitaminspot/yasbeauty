@@ -1,7 +1,8 @@
 /**
- * Idempotent: ensure delivery workflow columns exist.
- * Usage: npm run db:ping-style — via `npx dotenv run -f .env -- tsx scripts/ensure-order-columns.ts`
+ * Idempotent: ensure delivery workflow, order tracking token, and product visibility columns exist.
+ * Usage: npx tsx scripts/ensure-order-columns.ts
  */
+import { randomBytes } from "crypto";
 import { config } from "dotenv";
 import { neon } from "@neondatabase/serverless";
 
@@ -18,7 +19,17 @@ async function main() {
   await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS fulfillment_status text NOT NULL DEFAULT 'confirmed'`;
   await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery jsonb`;
   await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS notes text NOT NULL DEFAULT ''`;
+  await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS access_token text`;
+  await sql`CREATE UNIQUE INDEX IF NOT EXISTS orders_access_token_unique ON orders (access_token) WHERE access_token IS NOT NULL`;
   await sql`UPDATE orders SET fulfillment_status = 'confirmed' WHERE fulfillment_status IS NULL`;
+
+  const missingTokens = await sql`SELECT reference FROM orders WHERE access_token IS NULL OR access_token = ''`;
+  for (const row of missingTokens) {
+    const token = randomBytes(24).toString("base64url");
+    await sql`UPDATE orders SET access_token = ${token} WHERE reference = ${row.reference} AND (access_token IS NULL OR access_token = '')`;
+  }
+
+  await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true`;
 
   await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS deposit_amount integer NOT NULL DEFAULT 0`;
   await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS deposit_paid boolean NOT NULL DEFAULT false`;
@@ -34,16 +45,17 @@ async function main() {
   `;
 
   const cols = await sql`
-    SELECT column_name
+    SELECT table_name, column_name
     FROM information_schema.columns
-    WHERE table_name = 'orders'
-      AND column_name IN ('fulfillment_status', 'delivery', 'notes')
-    ORDER BY column_name
+    WHERE (table_name = 'orders' AND column_name IN ('fulfillment_status', 'delivery', 'notes', 'access_token'))
+       OR (table_name = 'products' AND column_name = 'is_active')
+    ORDER BY table_name, column_name
   `;
   console.log(
-    "orders columns ready:",
-    cols.map((c) => c.column_name).join(", "),
+    "columns ready:",
+    cols.map((c) => `${c.table_name}.${c.column_name}`).join(", "),
   );
+  console.log(`backfilled access_token on ${missingTokens.length} order(s).`);
 }
 
 main().catch((error) => {

@@ -6,8 +6,8 @@ import type { Product, ProductCategory } from "@/lib/product-types";
 export type { Product, ProductCategory } from "@/lib/product-types";
 
 export const getProducts = unstable_cache(
-  () => readProducts(),
-  ["yasbeauty-product-catalog-v6"],
+  async () => (await readProducts()).filter((p) => p.isActive !== false),
+  ["yasbeauty-product-catalog-v7"],
   { tags: ["catalog-products"], revalidate: 300 },
 );
 

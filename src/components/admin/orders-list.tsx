@@ -214,11 +214,22 @@ export function OrdersList({ orders }: { orders: StoredOrder[] }) {
                     </p>
                   </Link>
 
-                  <div className="mt-4 border-t border-line/60 pt-4">
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line/60 pt-4">
                     <OrderFulfillmentControls
                       reference={order.reference}
                       status={order.fulfillmentStatus}
                     />
+                    {order.accessToken ? (
+                      <Link
+                        href={`/orders/${encodeURIComponent(order.accessToken)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-white px-3.5 py-1.5 text-xs font-medium text-ink transition hover:border-ink hover:bg-paper-2"
+                      >
+                        <span>Tracking link</span>
+                        <span aria-hidden>↗</span>
+                      </Link>
+                    ) : null}
                   </div>
                 </li>
               );

@@ -89,8 +89,14 @@ export default async function AdminTodayPage() {
   );
   const revenueKobo = paidOrders.reduce((sum, o) => sum + o.amount, 0);
   const pendingBookings = bookings.filter((b) => b.status === "pending");
-  const unitsRemaining = products.reduce((sum, p) => sum + (p.stock ?? 0), 0);
-  const lowStock = products.filter((p) => p.stock <= 5).length;
+  const activeProducts = products.filter((p) => p.isActive !== false);
+  const unitsRemaining = activeProducts.reduce(
+    (sum, p) => sum + (p.stock ?? 0),
+    0,
+  );
+  const lowStockProducts = activeProducts
+    .filter((p) => p.stock <= 5)
+    .sort((a, b) => a.stock - b.stock);
   const recentOrders = orders.slice(0, 6);
   const upcoming = bookings
     .filter((b) => b.status === "pending" || b.status === "confirmed")
@@ -101,7 +107,7 @@ export default async function AdminTodayPage() {
       <AdminPageHeader
         eyebrow="Overview"
         title="Today"
-        description={`${orders.length} orders · ${bookings.length} bookings · ${unitsRemaining} units in stock`}
+        description={`${orders.length} orders · ${bookings.length} bookings · ${activeProducts.length} products live`}
       />
 
       {pendingBookings.length > 0 ? (
@@ -157,14 +163,14 @@ export default async function AdminTodayPage() {
           value={String(pendingBookings.length)}
         />
         <AdminStatCard
-          href="/admin/products"
-          label="Units remaining"
-          value={String(unitsRemaining)}
-          hint={
-            lowStock > 0
-              ? `${lowStock} product${lowStock === 1 ? "" : "s"} at 5 or fewer`
-              : `${products.length} products in catalogue`
+          href={
+            lowStockProducts.length > 0
+              ? "/admin/products?tab=low_stock"
+              : "/admin/products"
           }
+          label="Low stock alerts"
+          value={String(lowStockProducts.length)}
+          hint={`${activeProducts.length} active · ${unitsRemaining} units in stock`}
         />
       </div>
 
@@ -216,49 +222,86 @@ export default async function AdminTodayPage() {
           </AdminPanel>
         </AdminSection>
 
-        <AdminSection title="Studio bookings" href="/admin/bookings">
-          <AdminPanel>
-            <ul className="divide-y divide-line/70">
-              {upcoming.map((row) => (
-                <li key={row.id}>
-                  <Link
-                    href={`/admin/bookings?focus=${encodeURIComponent(row.id)}`}
-                    className="group block px-5 py-4 text-sm transition hover:bg-paper-2/60"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <p className="font-medium tracking-[-0.01em] text-ink">
-                        {row.serviceName}
+        <div className="space-y-8">
+          <AdminSection title="Studio bookings" href="/admin/bookings">
+            <AdminPanel>
+              <ul className="divide-y divide-line/70">
+                {upcoming.map((row) => (
+                  <li key={row.id}>
+                    <Link
+                      href={`/admin/bookings?focus=${encodeURIComponent(row.id)}`}
+                      className="group block px-5 py-4 text-sm transition hover:bg-paper-2/60"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <p className="font-medium tracking-[-0.01em] text-ink">
+                          {row.serviceName}
+                        </p>
+                        <span className={bookingBadgeClass(row.status)}>
+                          {bookingStatusLabel(row.status)}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-neutral-600">
+                        {row.name}
+                        <span className="mx-1.5 text-neutral-300">·</span>
+                        <span className="tabular-nums">
+                          {row.preferredDate} · {row.preferredTime}
+                        </span>
                       </p>
-                      <span className={bookingBadgeClass(row.status)}>
-                        {bookingStatusLabel(row.status)}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 text-neutral-600">
-                      {row.name}
-                      <span className="mx-1.5 text-neutral-300">·</span>
-                      <span className="tabular-nums">
-                        {row.preferredDate} · {row.preferredTime}
-                      </span>
-                    </p>
-                    <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
-                      <span className="tabular-nums">
-                        {row.depositAmount > 0
-                          ? `Deposit ${formatNaira(row.depositAmount / 100)}`
-                          : "Deposit paid"}
-                      </span>
-                      <span className="font-medium text-neutral-500 transition group-hover:text-ink">
-                        Open →
-                      </span>
-                    </div>
-                  </Link>
-                </li>
-              ))}
-              {upcoming.length === 0 ? (
-                <AdminEmptyState>No bookings on the board.</AdminEmptyState>
-              ) : null}
-            </ul>
-          </AdminPanel>
-        </AdminSection>
+                      <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
+                        <span className="tabular-nums">
+                          {row.depositAmount > 0
+                            ? `Deposit ${formatNaira(row.depositAmount / 100)}`
+                            : "Deposit paid"}
+                        </span>
+                        <span className="font-medium text-neutral-500 transition group-hover:text-ink">
+                          Open →
+                        </span>
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+                {upcoming.length === 0 ? (
+                  <AdminEmptyState>No bookings on the board.</AdminEmptyState>
+                ) : null}
+              </ul>
+            </AdminPanel>
+          </AdminSection>
+
+          {lowStockProducts.length > 0 ? (
+            <AdminSection
+              title="Stock watch"
+              href="/admin/products?tab=low_stock"
+            >
+              <AdminPanel>
+                <ul className="divide-y divide-line/70">
+                  {lowStockProducts.slice(0, 6).map((product) => (
+                    <li key={product.id}>
+                      <Link
+                        href="/admin/products?tab=low_stock"
+                        className="flex items-center justify-between gap-3 px-5 py-3.5 text-sm transition hover:bg-paper-2/60"
+                      >
+                        <span className="truncate font-medium text-ink">
+                          {product.name}
+                        </span>
+                        <span
+                          className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-medium tabular-nums ${
+                            product.stock <= 0
+                              ? "border-red-200 bg-red-50 text-red-700"
+                              : "border-amber-200 bg-amber-50 text-amber-800"
+                          }`}
+                        >
+                          {product.stock <= 0
+                            ? "Out of stock"
+                            : `${product.stock} left`}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </AdminPanel>
+            </AdminSection>
+          ) : null}
+        </div>
       </div>
     </div>
   );

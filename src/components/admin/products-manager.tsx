@@ -3,11 +3,19 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { deleteProduct, saveProduct } from "@/actions/admin";
+import {
+  deleteProduct,
+  saveProduct,
+  toggleProductActive,
+  updateProductStock,
+} from "@/actions/admin";
 import {
   adminField,
   adminGhostBtn,
   adminLabel,
+  adminPillTab,
+  adminPillTabActive,
+  adminPillTabIdle,
   adminPrimaryBtn,
 } from "@/components/admin/form-styles";
 import { ImageUploadField } from "@/components/admin/image-upload-field";
@@ -27,6 +35,8 @@ const categories: { value: ProductCategory; label: string }[] = [
   { value: "kits", label: "Brow & lash kits" },
 ];
 
+export type ProductFilterTab = "all" | "active" | "hidden" | "low_stock";
+
 type Draft = {
   id?: string;
   name: string;
@@ -36,6 +46,7 @@ type Draft = {
   wasPrice: string;
   volume: string;
   stock: string;
+  isActive: boolean;
   tagline: string;
   description: string;
   image: string;
@@ -56,6 +67,7 @@ function emptyDraft(): Draft {
     wasPrice: "",
     volume: "10ml",
     stock: "24",
+    isActive: true,
     tagline: "",
     description: "",
     image: "",
@@ -79,6 +91,7 @@ function fromProduct(product: Product): Draft {
       typeof product.wasPrice === "number" ? String(product.wasPrice) : "",
     volume: product.volume,
     stock: String(product.stock ?? 0),
+    isActive: product.isActive !== false,
     tagline: product.tagline,
     description: product.description,
     image: product.image,
@@ -113,25 +126,52 @@ const compactBtn =
 const compactDangerBtn =
   "inline-flex items-center justify-center rounded-full border border-line-strong bg-white px-3.5 py-1.5 text-xs font-medium tracking-[-0.01em] text-neutral-600 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45";
 
-export function ProductsManager({ products }: { products: Product[] }) {
+export function ProductsManager({
+  products,
+  initialTab = "all",
+}: {
+  products: Product[];
+  initialTab?: ProductFilterTab;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [query, setQuery] = useState("");
+  const [tab, setTab] = useState<ProductFilterTab>(initialTab);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [message, setMessage] = useState("");
   const [formError, setFormError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [deleteError, setDeleteError] = useState("");
 
+  const counts = useMemo(
+    () => ({
+      all: products.length,
+      active: products.filter((p) => p.isActive !== false).length,
+      hidden: products.filter((p) => p.isActive === false).length,
+      low_stock: products.filter((p) => p.stock <= 5).length,
+    }),
+    [products],
+  );
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return products;
-    return products.filter((p) =>
-      `${p.name} ${p.slug} ${p.category} ${p.tagline}`.toLowerCase().includes(q),
-    );
-  }, [products, query]);
+    return products.filter((p) => {
+      if (
+        q &&
+        !`${p.name} ${p.slug} ${p.category} ${p.tagline}`
+          .toLowerCase()
+          .includes(q)
+      ) {
+        return false;
+      }
+      if (tab === "active") return p.isActive !== false;
+      if (tab === "hidden") return p.isActive === false;
+      if (tab === "low_stock") return p.stock <= 5;
+      return true;
+    });
+  }, [products, query, tab]);
 
-  const pagination = usePaginatedList(filtered, query);
+  const pagination = usePaginatedList(filtered, `${tab}:${query}`);
 
   function openCreate() {
     setMessage("");
@@ -168,6 +208,7 @@ export function ProductsManager({ products }: { products: Product[] }) {
         wasPrice: draft.wasPrice.trim() === "" ? null : Number(draft.wasPrice),
         volume: draft.volume,
         stock: Number(draft.stock),
+        isActive: draft.isActive,
         tagline: draft.tagline,
         description: draft.description,
         image: draft.image,
@@ -204,8 +245,54 @@ export function ProductsManager({ products }: { products: Product[] }) {
     });
   }
 
+  function handleToggleActive(product: Product) {
+    setMessage("");
+    start(async () => {
+      const result = await toggleProductActive(product.id);
+      if (!result.ok) {
+        setMessage(result.error);
+        return;
+      }
+      setMessage(
+        `${product.name} is now ${result.isActive ? "visible in the store" : "hidden"}.`,
+      );
+      router.refresh();
+    });
+  }
+
+  function handleAdjustStock(product: Product, nextStock: number) {
+    if (nextStock < 0) return;
+    setMessage("");
+    start(async () => {
+      const result = await updateProductStock(product.id, nextStock);
+      if (!result.ok) {
+        setMessage(result.error);
+        return;
+      }
+      setMessage(`Stock updated for ${product.name} (${result.stock} units).`);
+      router.refresh();
+    });
+  }
+
+  const filterTabs: {
+    id: ProductFilterTab;
+    label: string;
+    count: number;
+    attention?: boolean;
+  }[] = [
+    { id: "all", label: "All", count: counts.all },
+    { id: "active", label: "Active", count: counts.active },
+    { id: "hidden", label: "Hidden", count: counts.hidden },
+    {
+      id: "low_stock",
+      label: "Low stock",
+      count: counts.low_stock,
+      attention: counts.low_stock > 0,
+    },
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <input
           type="search"
@@ -218,6 +305,41 @@ export function ProductsManager({ products }: { products: Product[] }) {
         <button type="button" onClick={openCreate} className={adminPrimaryBtn}>
           Add product
         </button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {filterTabs.map((item) => {
+          const active = tab === item.id;
+          const attentionStyle =
+            !active && item.attention
+              ? "border-amber-200 bg-amber-50 text-amber-900 hover:border-amber-400"
+              : "";
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={`${adminPillTab} ${
+                active
+                  ? adminPillTabActive
+                  : attentionStyle || adminPillTabIdle
+              }`}
+            >
+              <span>{item.label}</span>
+              <span
+                className={`tabular-nums ${
+                  active
+                    ? "text-paper/75"
+                    : item.attention
+                      ? "text-amber-700"
+                      : "text-muted"
+                }`}
+              >
+                {item.count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {message ? (
@@ -431,6 +553,17 @@ export function ProductsManager({ products }: { products: Product[] }) {
               />
               Bestseller
             </label>
+            <label className="md:col-span-2 flex items-center gap-2.5 rounded-xl border border-line bg-paper-2/60 px-3.5 py-2.5 text-sm font-medium text-ink transition hover:border-line-strong">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded border-line-strong accent-ink"
+                checked={draft.isActive}
+                onChange={(e) =>
+                  setDraft({ ...draft, isActive: e.target.checked })
+                }
+              />
+              Active (visible in store)
+            </label>
             {formError ? (
               <p
                 className="md:col-span-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
@@ -445,80 +578,146 @@ export function ProductsManager({ products }: { products: Product[] }) {
 
       {filtered.length === 0 ? (
         <AdminPanel>
-          <AdminEmptyState>No products match.</AdminEmptyState>
+          <AdminEmptyState>No products match this view.</AdminEmptyState>
         </AdminPanel>
       ) : (
         <PaginatedTableWrap pagination={pagination.tablePaginationProps("products")}>
           <ul className="divide-y divide-line/70">
-            {pagination.visible.map((product) => (
-              <li
-                key={product.id}
-                className="flex flex-wrap items-center gap-4 px-5 py-4 transition hover:bg-paper-2/40"
-              >
-                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-line bg-paper-2">
-                  <Image
-                    src={product.image}
-                    alt=""
-                    fill
-                    className="object-cover"
-                    sizes="56px"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="truncate font-sans text-sm font-semibold tracking-[-0.01em] text-ink">
-                      {product.name}
-                    </p>
-                    {product.featured ? (
-                      <span className="inline-flex items-center rounded-full border border-line bg-paper-2 px-2 py-0.5 text-[11px] font-medium text-neutral-600">
-                        Featured
-                      </span>
-                    ) : null}
-                    {product.bestseller ? (
-                      <span className="inline-flex items-center rounded-full border border-line bg-paper-2 px-2 py-0.5 text-[11px] font-medium text-neutral-600">
-                        Bestseller
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
-                    <span>{categoryLabel(product.category)}</span>
-                    <span aria-hidden className="text-neutral-300">
-                      ·
-                    </span>
-                    <ProductPrice
-                      product={product}
-                      className="font-medium tabular-nums text-ink"
-                    />
-                  </p>
-                </div>
-                <span
-                  className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-1 text-xs font-medium tabular-nums ${stockBadgeClass(product.stock)}`}
+            {pagination.visible.map((product) => {
+              const isHidden = product.isActive === false;
+              const isLowStock = product.stock <= 5;
+              return (
+                <li
+                  key={product.id}
+                  className={`flex flex-wrap items-center gap-4 px-5 py-4 transition ${
+                    isHidden
+                      ? "bg-paper-2/50 opacity-80"
+                      : "hover:bg-paper-2/40"
+                  }`}
                 >
-                  {stockLabel(product.stock)}
-                </span>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={pending}
-                    className={compactBtn}
-                    onClick={() => openEdit(product)}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    disabled={pending}
-                    className={compactDangerBtn}
-                    onClick={() => {
-                      setDeleteError("");
-                      setDeleteTarget(product);
-                    }}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </li>
-            ))}
+                  <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-line bg-paper-2">
+                    <Image
+                      src={product.image}
+                      alt=""
+                      fill
+                      className="object-cover"
+                      sizes="56px"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate font-sans text-sm font-semibold tracking-[-0.01em] text-ink">
+                        {product.name}
+                      </p>
+                      {isHidden ? (
+                        <span className="inline-flex items-center rounded-full border border-line bg-paper-2 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.06em] text-neutral-600">
+                          Hidden
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.06em] text-emerald-700">
+                          Live
+                        </span>
+                      )}
+                      {product.featured ? (
+                        <span className="inline-flex items-center rounded-full border border-line bg-paper-2 px-2 py-0.5 text-[11px] font-medium text-neutral-600">
+                          Featured
+                        </span>
+                      ) : null}
+                      {product.bestseller ? (
+                        <span className="inline-flex items-center rounded-full border border-line bg-paper-2 px-2 py-0.5 text-[11px] font-medium text-neutral-600">
+                          Bestseller
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
+                      <span>{categoryLabel(product.category)}</span>
+                      <span aria-hidden className="text-neutral-300">
+                        ·
+                      </span>
+                      <ProductPrice
+                        product={product}
+                        className="font-medium tabular-nums text-ink"
+                      />
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div
+                      className={`inline-flex items-center rounded-full border p-0.5 ${stockBadgeClass(product.stock)}`}
+                    >
+                      <button
+                        type="button"
+                        disabled={pending || product.stock <= 0}
+                        onClick={() =>
+                          handleAdjustStock(product, product.stock - 1)
+                        }
+                        className="flex size-6 items-center justify-center rounded-full text-xs font-semibold transition hover:bg-black/5 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
+                        aria-label={`Reduce stock for ${product.name}`}
+                        title="Reduce stock"
+                      >
+                        −
+                      </button>
+                      <span
+                        className={`min-w-[4.25rem] px-1.5 text-center text-xs font-medium tabular-nums ${
+                          product.stock <= 0
+                            ? "text-red-700"
+                            : isLowStock
+                              ? "text-amber-800"
+                              : "text-ink"
+                        }`}
+                      >
+                        {stockLabel(product.stock)}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() =>
+                          handleAdjustStock(product, product.stock + 1)
+                        }
+                        className="flex size-6 items-center justify-center rounded-full text-xs font-semibold transition hover:bg-black/5 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
+                        aria-label={`Increase stock for ${product.name}`}
+                        title="Add stock"
+                      >
+                        +
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={pending}
+                      className={compactBtn}
+                      onClick={() => handleToggleActive(product)}
+                      title={
+                        isHidden
+                          ? "Make visible in store"
+                          : "Hide from store"
+                      }
+                    >
+                      {isHidden ? "Show" : "Hide"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={pending}
+                      className={compactBtn}
+                      onClick={() => openEdit(product)}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      disabled={pending}
+                      className={compactDangerBtn}
+                      onClick={() => {
+                        setDeleteError("");
+                        setDeleteTarget(product);
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </PaginatedTableWrap>
       )}

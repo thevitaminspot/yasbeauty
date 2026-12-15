@@ -33,6 +33,7 @@ function seedProducts(): Product[] {
     price: item.defaultPrice,
     volume: item.volume,
     stock: DEFAULT_STOCK,
+    isActive: true,
     tagline: item.tagline,
     description: item.description,
     image: item.image,
@@ -56,6 +57,7 @@ function normalizeProduct(product: Product): Product {
   return {
     ...product,
     stock: Number.isFinite(stock) ? stock : DEFAULT_STOCK,
+    isActive: product.isActive !== false,
     images: product.images?.length ? product.images : [product.image],
   };
 }
@@ -70,6 +72,7 @@ function rowToProduct(row: typeof productsTable.$inferSelect): Product {
     wasPrice: row.wasPrice ?? undefined,
     volume: row.volume,
     stock: row.stock ?? 0,
+    isActive: row.isActive !== false,
     tagline: row.tagline,
     description: row.description,
     image: row.image,
@@ -100,6 +103,7 @@ function productToRow(product: Product) {
     wasPrice,
     volume: normalized.volume,
     stock: normalized.stock,
+    isActive: normalized.isActive !== false,
     tagline: normalized.tagline,
     description: normalized.description,
     image: normalized.image,
@@ -270,6 +274,7 @@ export async function upsertProduct(product: Product): Promise<Product> {
       wasPrice: row.wasPrice,
       volume: row.volume,
       stock: row.stock,
+      isActive: row.isActive,
       tagline: row.tagline,
       description: row.description,
       image: row.image,
@@ -380,4 +385,56 @@ export async function decrementStock(
       // Outside Next.js request context
     }
   }
+}
+
+export async function toggleProductActive(
+  id: string,
+): Promise<{ ok: true; isActive: boolean } | { ok: false; error: string }> {
+  if (isDatabaseConfigured()) {
+    const db = getDb();
+    const [current] = await db
+      .select({ id: productsTable.id, isActive: productsTable.isActive })
+      .from(productsTable)
+      .where(eq(productsTable.id, id))
+      .limit(1);
+    if (!current) return { ok: false, error: "Product not found." };
+    const nextActive = !(current.isActive !== false);
+    await db
+      .update(productsTable)
+      .set({ isActive: nextActive, updatedAt: new Date() })
+      .where(eq(productsTable.id, id));
+    return { ok: true, isActive: nextActive };
+  }
+
+  const products = await readProductsFile();
+  const index = products.findIndex((p) => p.id === id);
+  if (index < 0) return { ok: false, error: "Product not found." };
+  const nextActive = !(products[index].isActive !== false);
+  products[index] = { ...products[index], isActive: nextActive };
+  await writeProductsFile(products);
+  return { ok: true, isActive: nextActive };
+}
+
+export async function updateProductStock(
+  id: string,
+  stock: number,
+): Promise<{ ok: true; stock: number } | { ok: false; error: string }> {
+  const safeStock = Math.max(0, Math.round(stock));
+  if (isDatabaseConfigured()) {
+    const db = getDb();
+    const updated = await db
+      .update(productsTable)
+      .set({ stock: safeStock, updatedAt: new Date() })
+      .where(eq(productsTable.id, id))
+      .returning({ id: productsTable.id });
+    if (updated.length === 0) return { ok: false, error: "Product not found." };
+    return { ok: true, stock: safeStock };
+  }
+
+  const products = await readProductsFile();
+  const index = products.findIndex((p) => p.id === id);
+  if (index < 0) return { ok: false, error: "Product not found." };
+  products[index] = { ...products[index], stock: safeStock };
+  await writeProductsFile(products);
+  return { ok: true, stock: safeStock };
 }
