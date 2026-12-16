@@ -16,7 +16,11 @@ import {
   type AvailabilityConfig,
   type TimeSlot,
 } from "@/lib/availability-store";
-import { uploadImage } from "@/lib/images";
+import {
+  createCloudinaryUploadSignature,
+  uploadImage,
+  type CloudinaryUploadSignature,
+} from "@/lib/images";
 import {
   getBookingById,
   isBookingPaid,
@@ -68,7 +72,7 @@ import { normalizeTrainingSettings } from "@/lib/training-types";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
-async function requireAdmin(): Promise<ActionResult | null> {
+async function requireAdmin(): Promise<{ ok: false; error: string } | null> {
   if (!(await isStoreAdmin())) return { ok: false, error: "Forbidden" };
   return null;
 }
@@ -535,14 +539,25 @@ export async function getTrainingSettingsAction() {
   return { ok: true as const, settings: await readTrainingSettings() };
 }
 
-export async function uploadAdminImage(formData: FormData) {
+export async function getAdminImageUploadSignature(): Promise<CloudinaryUploadSignature> {
   const denied = await requireAdmin();
   if (denied) return denied;
-  const file = formData.get("file");
-  if (!(file instanceof File)) {
-    return { error: "Choose an image to upload." };
+  return createCloudinaryUploadSignature("yasbeauty");
+}
+
+export async function uploadAdminImage(formData: FormData) {
+  try {
+    const denied = await requireAdmin();
+    if (denied) return denied;
+    const file = formData.get("file");
+    if (!(file instanceof File)) {
+      return { error: "Choose an image to upload." };
+    }
+    return await uploadImage(file, "yasbeauty");
+  } catch (err) {
+    console.error("[admin] uploadAdminImage failed:", err);
+    return { error: "Couldn't upload that image. Try again." };
   }
-  return uploadImage(file, "yasbeauty");
 }
 
 export async function blockDate(

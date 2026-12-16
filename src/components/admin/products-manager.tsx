@@ -138,6 +138,7 @@ export function ProductsManager({
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<ProductFilterTab>(initialTab);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [imageUploading, setImageUploading] = useState(false);
   const [message, setMessage] = useState("");
   const [formError, setFormError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
@@ -176,56 +177,65 @@ export function ProductsManager({
   function openCreate() {
     setMessage("");
     setFormError("");
+    setImageUploading(false);
     setDraft(emptyDraft());
   }
 
   function openEdit(product: Product) {
     setMessage("");
     setFormError("");
+    setImageUploading(false);
     setDraft(fromProduct(product));
   }
 
   function closeDraft() {
-    if (pending) return;
+    if (pending || imageUploading) return;
     setFormError("");
     setDraft(null);
   }
 
   function save() {
-    if (!draft) return;
+    if (!draft || imageUploading) return;
     if (!draft.image.trim()) {
       setFormError("Upload a product image before saving.");
       return;
     }
+    const snapshot = draft;
     setFormError("");
     start(async () => {
-      const result = await saveProduct({
-        id: draft.id,
-        name: draft.name,
-        slug: draft.slug,
-        category: draft.category,
-        price: Number(draft.price),
-        wasPrice: draft.wasPrice.trim() === "" ? null : Number(draft.wasPrice),
-        volume: draft.volume,
-        stock: Number(draft.stock),
-        isActive: draft.isActive,
-        tagline: draft.tagline,
-        description: draft.description,
-        image: draft.image,
-        shade: draft.shade,
-        ingredients: draft.ingredients,
-        usage: draft.usage,
-        cautionsText: draft.cautionsText,
-        featured: draft.featured,
-        bestseller: draft.bestseller,
-      });
-      if (!result.ok) {
-        setFormError(result.error);
-        return;
+      try {
+        const result = await saveProduct({
+          id: snapshot.id,
+          name: snapshot.name,
+          slug: snapshot.slug,
+          category: snapshot.category,
+          price: Number(snapshot.price),
+          wasPrice:
+            snapshot.wasPrice.trim() === "" ? null : Number(snapshot.wasPrice),
+          volume: snapshot.volume,
+          stock: Number(snapshot.stock),
+          isActive: snapshot.isActive,
+          tagline: snapshot.tagline,
+          description: snapshot.description,
+          image: snapshot.image,
+          shade: snapshot.shade,
+          ingredients: snapshot.ingredients,
+          usage: snapshot.usage,
+          cautionsText: snapshot.cautionsText,
+          featured: snapshot.featured,
+          bestseller: snapshot.bestseller,
+        });
+        if (!result.ok) {
+          setFormError(result.error);
+          return;
+        }
+        setMessage(snapshot.id ? "Product updated." : "Product added.");
+        setDraft(null);
+        router.refresh();
+      } catch (err) {
+        console.error("[admin] saveProduct failed:", err);
+        setFormError("Could not save product. Check your connection and try again.");
       }
-      setMessage(draft.id ? "Product updated." : "Product added.");
-      setDraft(null);
-      router.refresh();
     });
   }
 
@@ -233,30 +243,40 @@ export function ProductsManager({
     setMessage("");
     setDeleteError("");
     start(async () => {
-      const result = await deleteProduct(product.id);
-      if (!result.ok) {
-        setDeleteError(result.error);
-        return;
+      try {
+        const result = await deleteProduct(product.id);
+        if (!result.ok) {
+          setDeleteError(result.error);
+          return;
+        }
+        if (draft?.id === product.id) setDraft(null);
+        setDeleteTarget(null);
+        setMessage(`${product.name} deleted.`);
+        router.refresh();
+      } catch (err) {
+        console.error("[admin] deleteProduct failed:", err);
+        setDeleteError("Could not delete product. Check your connection and try again.");
       }
-      if (draft?.id === product.id) setDraft(null);
-      setDeleteTarget(null);
-      setMessage(`${product.name} deleted.`);
-      router.refresh();
     });
   }
 
   function handleToggleActive(product: Product) {
     setMessage("");
     start(async () => {
-      const result = await toggleProductActive(product.id);
-      if (!result.ok) {
-        setMessage(result.error);
-        return;
+      try {
+        const result = await toggleProductActive(product.id);
+        if (!result.ok) {
+          setMessage(result.error);
+          return;
+        }
+        setMessage(
+          `${product.name} is now ${result.isActive ? "visible in the store" : "hidden"}.`,
+        );
+        router.refresh();
+      } catch (err) {
+        console.error("[admin] toggleProductActive failed:", err);
+        setMessage("Could not update product visibility. Try again.");
       }
-      setMessage(
-        `${product.name} is now ${result.isActive ? "visible in the store" : "hidden"}.`,
-      );
-      router.refresh();
     });
   }
 
@@ -264,13 +284,18 @@ export function ProductsManager({
     if (nextStock < 0) return;
     setMessage("");
     start(async () => {
-      const result = await updateProductStock(product.id, nextStock);
-      if (!result.ok) {
-        setMessage(result.error);
-        return;
+      try {
+        const result = await updateProductStock(product.id, nextStock);
+        if (!result.ok) {
+          setMessage(result.error);
+          return;
+        }
+        setMessage(`Stock updated for ${product.name} (${result.stock} units).`);
+        router.refresh();
+      } catch (err) {
+        console.error("[admin] updateProductStock failed:", err);
+        setMessage("Could not update stock. Try again.");
       }
-      setMessage(`Stock updated for ${product.name} (${result.stock} units).`);
-      router.refresh();
     });
   }
 
@@ -361,18 +386,22 @@ export function ProductsManager({
             <button
               type="button"
               className={adminGhostBtn}
-              disabled={pending}
+              disabled={pending || imageUploading}
               onClick={closeDraft}
             >
               Cancel
             </button>
             <button
               type="button"
-              disabled={pending || !draft}
+              disabled={pending || imageUploading || !draft}
               onClick={save}
               className={adminPrimaryBtn}
             >
-              {pending ? "Saving…" : "Save product"}
+              {imageUploading
+                ? "Uploading image…"
+                : pending
+                  ? "Saving…"
+                  : "Save product"}
             </button>
           </div>
         }
@@ -381,14 +410,20 @@ export function ProductsManager({
           <div className="grid gap-4 md:grid-cols-2">
             <ImageUploadField
               value={draft.image}
-              onChange={(image) => setDraft({ ...draft, image })}
+              onChange={(image) =>
+                setDraft((prev) => (prev ? { ...prev, image } : prev))
+              }
+              onUploadingChange={setImageUploading}
             />
             <label className={adminLabel}>
               Name
               <input
                 className={adminField}
                 value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                onChange={(e) => {
+                  const name = e.target.value;
+                  setDraft((prev) => (prev ? { ...prev, name } : prev));
+                }}
               />
             </label>
             <label className={adminLabel}>
@@ -400,7 +435,10 @@ export function ProductsManager({
                 spellCheck={false}
                 autoCapitalize="off"
                 autoCorrect="off"
-                onChange={(e) => setDraft({ ...draft, slug: e.target.value })}
+                onChange={(e) => {
+                  const slug = e.target.value;
+                  setDraft((prev) => (prev ? { ...prev, slug } : prev));
+                }}
               />
             </label>
             <label className={adminLabel}>
@@ -408,12 +446,10 @@ export function ProductsManager({
               <select
                 className={adminField}
                 value={draft.category}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    category: e.target.value as ProductCategory,
-                  })
-                }
+                onChange={(e) => {
+                  const category = e.target.value as ProductCategory;
+                  setDraft((prev) => (prev ? { ...prev, category } : prev));
+                }}
               >
                 {categories.map((cat) => (
                   <option key={cat.value} value={cat.value}>
@@ -430,9 +466,10 @@ export function ProductsManager({
                 autoComplete="off"
                 className={`${adminField} tabular-nums`}
                 value={draft.price}
-                onChange={(e) =>
-                  setDraft({ ...draft, price: digitsOnly(e.target.value) })
-                }
+                onChange={(e) => {
+                  const price = digitsOnly(e.target.value);
+                  setDraft((prev) => (prev ? { ...prev, price } : prev));
+                }}
               />
             </label>
             <label className={adminLabel}>
@@ -444,9 +481,10 @@ export function ProductsManager({
                 className={`${adminField} tabular-nums`}
                 value={draft.wasPrice}
                 placeholder="e.g. 45000"
-                onChange={(e) =>
-                  setDraft({ ...draft, wasPrice: digitsOnly(e.target.value) })
-                }
+                onChange={(e) => {
+                  const wasPrice = digitsOnly(e.target.value);
+                  setDraft((prev) => (prev ? { ...prev, wasPrice } : prev));
+                }}
               />
               <span className="mt-1.5 block text-[11px] font-normal normal-case tracking-normal text-muted">
                 Old price shown struck through. Must be higher than Price.
@@ -457,7 +495,10 @@ export function ProductsManager({
               <input
                 className={adminField}
                 value={draft.volume}
-                onChange={(e) => setDraft({ ...draft, volume: e.target.value })}
+                onChange={(e) => {
+                  const volume = e.target.value;
+                  setDraft((prev) => (prev ? { ...prev, volume } : prev));
+                }}
               />
             </label>
             <label className={adminLabel}>
@@ -468,9 +509,10 @@ export function ProductsManager({
                 autoComplete="off"
                 className={`${adminField} tabular-nums`}
                 value={draft.stock}
-                onChange={(e) =>
-                  setDraft({ ...draft, stock: digitsOnly(e.target.value) })
-                }
+                onChange={(e) => {
+                  const stock = digitsOnly(e.target.value);
+                  setDraft((prev) => (prev ? { ...prev, stock } : prev));
+                }}
               />
             </label>
             <label className={adminLabel}>
@@ -478,7 +520,10 @@ export function ProductsManager({
               <input
                 className={adminField}
                 value={draft.shade}
-                onChange={(e) => setDraft({ ...draft, shade: e.target.value })}
+                onChange={(e) => {
+                  const shade = e.target.value;
+                  setDraft((prev) => (prev ? { ...prev, shade } : prev));
+                }}
               />
             </label>
             <label className={`${adminLabel} md:col-span-2`}>
@@ -486,7 +531,10 @@ export function ProductsManager({
               <input
                 className={adminField}
                 value={draft.tagline}
-                onChange={(e) => setDraft({ ...draft, tagline: e.target.value })}
+                onChange={(e) => {
+                  const tagline = e.target.value;
+                  setDraft((prev) => (prev ? { ...prev, tagline } : prev));
+                }}
               />
             </label>
             <label className={`${adminLabel} md:col-span-2`}>
@@ -495,9 +543,10 @@ export function ProductsManager({
                 rows={3}
                 className={adminField}
                 value={draft.description}
-                onChange={(e) =>
-                  setDraft({ ...draft, description: e.target.value })
-                }
+                onChange={(e) => {
+                  const description = e.target.value;
+                  setDraft((prev) => (prev ? { ...prev, description } : prev));
+                }}
               />
             </label>
             <label className={`${adminLabel} md:col-span-2`}>
@@ -506,9 +555,10 @@ export function ProductsManager({
                 rows={2}
                 className={adminField}
                 value={draft.ingredients}
-                onChange={(e) =>
-                  setDraft({ ...draft, ingredients: e.target.value })
-                }
+                onChange={(e) => {
+                  const ingredients = e.target.value;
+                  setDraft((prev) => (prev ? { ...prev, ingredients } : prev));
+                }}
               />
             </label>
             <label className={`${adminLabel} md:col-span-2`}>
@@ -517,7 +567,10 @@ export function ProductsManager({
                 rows={2}
                 className={adminField}
                 value={draft.usage}
-                onChange={(e) => setDraft({ ...draft, usage: e.target.value })}
+                onChange={(e) => {
+                  const usage = e.target.value;
+                  setDraft((prev) => (prev ? { ...prev, usage } : prev));
+                }}
               />
             </label>
             <label className={`${adminLabel} md:col-span-2`}>
@@ -526,9 +579,10 @@ export function ProductsManager({
                 rows={3}
                 className={adminField}
                 value={draft.cautionsText}
-                onChange={(e) =>
-                  setDraft({ ...draft, cautionsText: e.target.value })
-                }
+                onChange={(e) => {
+                  const cautionsText = e.target.value;
+                  setDraft((prev) => (prev ? { ...prev, cautionsText } : prev));
+                }}
               />
             </label>
             <label className="flex items-center gap-2.5 rounded-xl border border-line bg-paper-2/60 px-3.5 py-2.5 text-sm font-medium text-ink transition hover:border-line-strong">
@@ -536,9 +590,10 @@ export function ProductsManager({
                 type="checkbox"
                 className="h-4 w-4 rounded border-line-strong accent-ink"
                 checked={draft.featured}
-                onChange={(e) =>
-                  setDraft({ ...draft, featured: e.target.checked })
-                }
+                onChange={(e) => {
+                  const featured = e.target.checked;
+                  setDraft((prev) => (prev ? { ...prev, featured } : prev));
+                }}
               />
               Featured
             </label>
@@ -547,9 +602,10 @@ export function ProductsManager({
                 type="checkbox"
                 className="h-4 w-4 rounded border-line-strong accent-ink"
                 checked={draft.bestseller}
-                onChange={(e) =>
-                  setDraft({ ...draft, bestseller: e.target.checked })
-                }
+                onChange={(e) => {
+                  const bestseller = e.target.checked;
+                  setDraft((prev) => (prev ? { ...prev, bestseller } : prev));
+                }}
               />
               Bestseller
             </label>
@@ -558,9 +614,10 @@ export function ProductsManager({
                 type="checkbox"
                 className="h-4 w-4 rounded border-line-strong accent-ink"
                 checked={draft.isActive}
-                onChange={(e) =>
-                  setDraft({ ...draft, isActive: e.target.checked })
-                }
+                onChange={(e) => {
+                  const isActive = e.target.checked;
+                  setDraft((prev) => (prev ? { ...prev, isActive } : prev));
+                }}
               />
               Active (visible in store)
             </label>

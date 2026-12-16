@@ -120,59 +120,11 @@ function productToRow(product: Product) {
 async function ensureProductsSeeded(): Promise<Product[]> {
   const db = getDb();
   const existing = await db.select().from(productsTable);
-  const seeded = seedProducts();
-  const seedById = new Map(seeded.map((product) => [product.id, product]));
-
   if (existing.length > 0) {
-    let mutated = false;
-    const have = new Set(existing.map((row) => row.id));
-    const missing = seeded.filter((product) => !have.has(product.id));
-    if (missing.length > 0) {
-      await db.insert(productsTable).values(missing.map(productToRow));
-      mutated = true;
-    }
-
-    // Refresh catalog imagery / copy for seed-owned SKUs without clobbering stock/price.
-    for (const row of existing) {
-      const seed = seedById.get(row.id);
-      if (!seed) continue;
-      const nextImages = seed.images.length ? seed.images : [seed.image];
-      const imagesChanged =
-        row.image !== seed.image ||
-        JSON.stringify(row.images ?? []) !== JSON.stringify(nextImages) ||
-        row.tagline !== seed.tagline ||
-        row.description !== seed.description ||
-        row.volume !== seed.volume ||
-        row.shade !== (seed.shade ?? null) ||
-        Boolean(row.featured) !== Boolean(seed.featured) ||
-        Boolean(row.bestseller) !== Boolean(seed.bestseller);
-      if (!imagesChanged) continue;
-      mutated = true;
-      await db
-        .update(productsTable)
-        .set({
-          image: seed.image,
-          images: nextImages,
-          tagline: seed.tagline,
-          description: seed.description,
-          volume: seed.volume,
-          shade: seed.shade ?? null,
-          featured: Boolean(seed.featured),
-          bestseller: Boolean(seed.bestseller),
-          ingredients: seed.ingredients,
-          usage: seed.usage,
-          cautions: seed.cautions,
-          updatedAt: new Date(),
-        })
-        .where(eq(productsTable.id, row.id));
-    }
-
-    const finalRows = mutated
-      ? await db.select().from(productsTable)
-      : existing;
-    return sortByCatalogOrder(finalRows.map(rowToProduct));
+    return sortByCatalogOrder(existing.map(rowToProduct));
   }
 
+  const seeded = seedProducts();
   await db.insert(productsTable).values(seeded.map(productToRow));
   return seeded;
 }
@@ -186,44 +138,14 @@ async function readProductsFile(): Promise<Product[]> {
       await writeProductsFile(seeded);
       return seeded;
     }
-    const seeded = seedProducts();
-    const seedById = new Map(seeded.map((product) => [product.id, product]));
-    const normalized = parsed.map((product) => {
-      const seed = seedById.get(product.id);
-      const base = normalizeProduct({
+    const normalized = parsed.map((product) =>
+      normalizeProduct({
         ...product,
         stock:
           typeof product.stock === "number" ? product.stock : DEFAULT_STOCK,
-      });
-      if (!seed) return base;
-      return normalizeProduct({
-        ...base,
-        image: seed.image,
-        images: seed.images.length ? seed.images : [seed.image],
-        tagline: seed.tagline,
-        description: seed.description,
-        volume: seed.volume,
-        shade: seed.shade,
-        featured: seed.featured,
-        bestseller: seed.bestseller,
-        ingredients: seed.ingredients,
-        usage: seed.usage,
-        cautions: seed.cautions,
-        name: seed.name,
-        slug: seed.slug,
-        category: seed.category,
-      });
-    });
-    const have = new Set(normalized.map((product) => product.id));
-    const missing = seeded.filter((product) => !have.has(product.id));
-    if (missing.length > 0) {
-      const merged = sortByCatalogOrder([...normalized, ...missing]);
-      await writeProductsFile(merged);
-      return merged;
-    }
-    const ordered = sortByCatalogOrder(normalized);
-    await writeProductsFile(ordered);
-    return ordered;
+      }),
+    );
+    return sortByCatalogOrder(normalized);
   } catch {
     const seeded = seedProducts();
     await writeProductsFile(seeded);

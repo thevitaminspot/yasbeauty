@@ -8,6 +8,15 @@ const ALLOWED_IMAGE_MIMES = new Set([
   "image/avif",
 ]);
 
+export const ALLOWED_CLOUDINARY_FORMATS = "jpg,jpeg,png,webp,avif";
+const MAX_UPLOAD_BYTES = 10_000_000;
+
+function normalizeDeclaredMime(raw: string | undefined): string {
+  const mime = (raw ?? "").trim().toLowerCase();
+  if (mime === "image/jpg" || mime === "image/pjpeg") return "image/jpeg";
+  return mime;
+}
+
 function detectImageMimeFromMagicBytes(bytes: Uint8Array): string | null {
   if (bytes.length < 12) return null;
   // JPEG: FF D8 FF
@@ -85,6 +94,60 @@ function cloudinaryConfig() {
   };
 }
 
+function signCloudinaryParams(
+  params: Record<string, string | number>,
+  apiSecret: string,
+): string {
+  const query = Object.keys(params)
+    .sort()
+    .map((key) => `${key}=${params[key]}`)
+    .join("&");
+  return createHash("sha1").update(`${query}${apiSecret}`).digest("hex");
+}
+
+export type CloudinaryUploadSignature =
+  | {
+      ok: true;
+      cloudName: string;
+      apiKey: string;
+      folder: string;
+      timestamp: number;
+      allowedFormats: string;
+      signature: string;
+    }
+  | { ok: false; error: string };
+
+export function createCloudinaryUploadSignature(
+  folder = "yasbeauty",
+): CloudinaryUploadSignature {
+  const config = cloudinaryConfig();
+  if (!config) {
+    return {
+      ok: false,
+      error: "Image uploads aren't available right now. Try again later.",
+    };
+  }
+  const safeFolder = /^[a-zA-Z0-9/_-]+$/.test(folder) ? folder : "yasbeauty";
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signature = signCloudinaryParams(
+    {
+      allowed_formats: ALLOWED_CLOUDINARY_FORMATS,
+      folder: safeFolder,
+      timestamp,
+    },
+    config.apiSecret,
+  );
+  return {
+    ok: true,
+    cloudName: config.cloudName,
+    apiKey: config.apiKey,
+    folder: safeFolder,
+    timestamp,
+    allowedFormats: ALLOWED_CLOUDINARY_FORMATS,
+    signature,
+  };
+}
+
 export async function uploadImage(file: File, folder = "yasbeauty") {
   const config = cloudinaryConfig();
   if (!config) {
@@ -92,25 +155,35 @@ export async function uploadImage(file: File, folder = "yasbeauty") {
       error: "Image uploads aren't available right now. Try again later.",
     };
   }
-  const declaredMime = file.type.toLowerCase();
-  if (!ALLOWED_IMAGE_MIMES.has(declaredMime)) {
-    return { error: "Only JPEG, PNG, WebP, or AVIF images are allowed." };
-  }
-  if (file.size <= 0 || file.size > 8_000_000) {
-    return { error: "Image must be under 8MB." };
+  if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
+    return { error: "Image must be under 10MB." };
   }
 
   const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
   const detectedMime = detectImageMimeFromMagicBytes(head);
-  if (!detectedMime || detectedMime !== declaredMime) {
+  if (!detectedMime || !ALLOWED_IMAGE_MIMES.has(detectedMime)) {
+    return { error: "Only JPEG, PNG, WebP, or AVIF images are allowed." };
+  }
+
+  const declaredMime = normalizeDeclaredMime(file.type);
+  if (
+    declaredMime &&
+    declaredMime !== "application/octet-stream" &&
+    declaredMime !== detectedMime
+  ) {
     return { error: "That file does not appear to be a valid image." };
   }
 
   const safeFolder = /^[a-zA-Z0-9/_-]+$/.test(folder) ? folder : "yasbeauty";
   const timestamp = Math.floor(Date.now() / 1000);
-  const signature = createHash("sha1")
-    .update(`folder=${safeFolder}&timestamp=${timestamp}${config.apiSecret}`)
-    .digest("hex");
+  const signature = signCloudinaryParams(
+    {
+      allowed_formats: ALLOWED_CLOUDINARY_FORMATS,
+      folder: safeFolder,
+      timestamp,
+    },
+    config.apiSecret,
+  );
 
   const body = new FormData();
   body.append("file", file, sanitizeUploadFilename(file.name, detectedMime));
@@ -118,31 +191,48 @@ export async function uploadImage(file: File, folder = "yasbeauty") {
   body.append("timestamp", String(timestamp));
   body.append("signature", signature);
   body.append("folder", safeFolder);
+  body.append("allowed_formats", ALLOWED_CLOUDINARY_FORMATS);
 
-  const response = await fetch(
-    `https://api.cloudinary.com/v1_1/${config.cloudName}/image/upload`,
-    {
-      method: "POST",
-      body,
-      signal: AbortSignal.timeout(20_000),
-    },
-  );
+  try {
+    const response = await fetch(
+      `https://api.cloudinary.com/v1_1/${config.cloudName}/image/upload`,
+      {
+        method: "POST",
+        body,
+        signal: AbortSignal.timeout(25_000),
+      },
+    );
 
-  const payload = (await response.json()) as {
-    secure_url?: string;
-    error?: { message?: string };
-  };
+    const text = await response.text();
+    let payload: { secure_url?: string; error?: { message?: string } } = {};
+    try {
+      payload = JSON.parse(text) as typeof payload;
+    } catch {
+      payload = {};
+    }
 
-  if (
-    !response.ok ||
-    !payload.secure_url ||
-    !payload.secure_url.startsWith("https://res.cloudinary.com/")
-  ) {
-    console.error("[cloudinary] upload failed:", payload.error?.message);
+    if (
+      !response.ok ||
+      !payload.secure_url ||
+      !payload.secure_url.startsWith(
+        `https://res.cloudinary.com/${config.cloudName}/`,
+      )
+    ) {
+      console.error(
+        "[cloudinary] upload failed:",
+        response.status,
+        payload.error?.message ?? text.slice(0, 200),
+      );
+      return {
+        error: "Couldn't upload that image. Try another file.",
+      };
+    }
+
+    return { url: payload.secure_url };
+  } catch (err) {
+    console.error("[cloudinary] upload request error:", err);
     return {
-      error: "Couldn't upload that image. Try another file.",
+      error: "Image upload timed out or failed. Check your connection and try again.",
     };
   }
-
-  return { url: payload.secure_url };
 }
