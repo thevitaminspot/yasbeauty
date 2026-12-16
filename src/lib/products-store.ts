@@ -33,6 +33,7 @@ function seedProducts(): Product[] {
     price: item.defaultPrice,
     volume: item.volume,
     stock: DEFAULT_STOCK,
+    isActive: true,
     tagline: item.tagline,
     description: item.description,
     image: item.image,
@@ -56,6 +57,7 @@ function normalizeProduct(product: Product): Product {
   return {
     ...product,
     stock: Number.isFinite(stock) ? stock : DEFAULT_STOCK,
+    isActive: product.isActive !== false,
     images: product.images?.length ? product.images : [product.image],
   };
 }
@@ -70,6 +72,7 @@ function rowToProduct(row: typeof productsTable.$inferSelect): Product {
     wasPrice: row.wasPrice ?? undefined,
     volume: row.volume,
     stock: row.stock ?? 0,
+    isActive: row.isActive !== false,
     tagline: row.tagline,
     description: row.description,
     image: row.image,
@@ -100,6 +103,7 @@ function productToRow(product: Product) {
     wasPrice,
     volume: normalized.volume,
     stock: normalized.stock,
+    isActive: normalized.isActive !== false,
     tagline: normalized.tagline,
     description: normalized.description,
     image: normalized.image,
@@ -116,59 +120,11 @@ function productToRow(product: Product) {
 async function ensureProductsSeeded(): Promise<Product[]> {
   const db = getDb();
   const existing = await db.select().from(productsTable);
-  const seeded = seedProducts();
-  const seedById = new Map(seeded.map((product) => [product.id, product]));
-
   if (existing.length > 0) {
-    let mutated = false;
-    const have = new Set(existing.map((row) => row.id));
-    const missing = seeded.filter((product) => !have.has(product.id));
-    if (missing.length > 0) {
-      await db.insert(productsTable).values(missing.map(productToRow));
-      mutated = true;
-    }
-
-    // Refresh catalog imagery / copy for seed-owned SKUs without clobbering stock/price.
-    for (const row of existing) {
-      const seed = seedById.get(row.id);
-      if (!seed) continue;
-      const nextImages = seed.images.length ? seed.images : [seed.image];
-      const imagesChanged =
-        row.image !== seed.image ||
-        JSON.stringify(row.images ?? []) !== JSON.stringify(nextImages) ||
-        row.tagline !== seed.tagline ||
-        row.description !== seed.description ||
-        row.volume !== seed.volume ||
-        row.shade !== (seed.shade ?? null) ||
-        Boolean(row.featured) !== Boolean(seed.featured) ||
-        Boolean(row.bestseller) !== Boolean(seed.bestseller);
-      if (!imagesChanged) continue;
-      mutated = true;
-      await db
-        .update(productsTable)
-        .set({
-          image: seed.image,
-          images: nextImages,
-          tagline: seed.tagline,
-          description: seed.description,
-          volume: seed.volume,
-          shade: seed.shade ?? null,
-          featured: Boolean(seed.featured),
-          bestseller: Boolean(seed.bestseller),
-          ingredients: seed.ingredients,
-          usage: seed.usage,
-          cautions: seed.cautions,
-          updatedAt: new Date(),
-        })
-        .where(eq(productsTable.id, row.id));
-    }
-
-    const finalRows = mutated
-      ? await db.select().from(productsTable)
-      : existing;
-    return sortByCatalogOrder(finalRows.map(rowToProduct));
+    return sortByCatalogOrder(existing.map(rowToProduct));
   }
 
+  const seeded = seedProducts();
   await db.insert(productsTable).values(seeded.map(productToRow));
   return seeded;
 }
@@ -182,44 +138,14 @@ async function readProductsFile(): Promise<Product[]> {
       await writeProductsFile(seeded);
       return seeded;
     }
-    const seeded = seedProducts();
-    const seedById = new Map(seeded.map((product) => [product.id, product]));
-    const normalized = parsed.map((product) => {
-      const seed = seedById.get(product.id);
-      const base = normalizeProduct({
+    const normalized = parsed.map((product) =>
+      normalizeProduct({
         ...product,
         stock:
           typeof product.stock === "number" ? product.stock : DEFAULT_STOCK,
-      });
-      if (!seed) return base;
-      return normalizeProduct({
-        ...base,
-        image: seed.image,
-        images: seed.images.length ? seed.images : [seed.image],
-        tagline: seed.tagline,
-        description: seed.description,
-        volume: seed.volume,
-        shade: seed.shade,
-        featured: seed.featured,
-        bestseller: seed.bestseller,
-        ingredients: seed.ingredients,
-        usage: seed.usage,
-        cautions: seed.cautions,
-        name: seed.name,
-        slug: seed.slug,
-        category: seed.category,
-      });
-    });
-    const have = new Set(normalized.map((product) => product.id));
-    const missing = seeded.filter((product) => !have.has(product.id));
-    if (missing.length > 0) {
-      const merged = sortByCatalogOrder([...normalized, ...missing]);
-      await writeProductsFile(merged);
-      return merged;
-    }
-    const ordered = sortByCatalogOrder(normalized);
-    await writeProductsFile(ordered);
-    return ordered;
+      }),
+    );
+    return sortByCatalogOrder(normalized);
   } catch {
     const seeded = seedProducts();
     await writeProductsFile(seeded);
@@ -270,6 +196,7 @@ export async function upsertProduct(product: Product): Promise<Product> {
       wasPrice: row.wasPrice,
       volume: row.volume,
       stock: row.stock,
+      isActive: row.isActive,
       tagline: row.tagline,
       description: row.description,
       image: row.image,
@@ -380,4 +307,56 @@ export async function decrementStock(
       // Outside Next.js request context
     }
   }
+}
+
+export async function toggleProductActive(
+  id: string,
+): Promise<{ ok: true; isActive: boolean } | { ok: false; error: string }> {
+  if (isDatabaseConfigured()) {
+    const db = getDb();
+    const [current] = await db
+      .select({ id: productsTable.id, isActive: productsTable.isActive })
+      .from(productsTable)
+      .where(eq(productsTable.id, id))
+      .limit(1);
+    if (!current) return { ok: false, error: "Product not found." };
+    const nextActive = !(current.isActive !== false);
+    await db
+      .update(productsTable)
+      .set({ isActive: nextActive, updatedAt: new Date() })
+      .where(eq(productsTable.id, id));
+    return { ok: true, isActive: nextActive };
+  }
+
+  const products = await readProductsFile();
+  const index = products.findIndex((p) => p.id === id);
+  if (index < 0) return { ok: false, error: "Product not found." };
+  const nextActive = !(products[index].isActive !== false);
+  products[index] = { ...products[index], isActive: nextActive };
+  await writeProductsFile(products);
+  return { ok: true, isActive: nextActive };
+}
+
+export async function updateProductStock(
+  id: string,
+  stock: number,
+): Promise<{ ok: true; stock: number } | { ok: false; error: string }> {
+  const safeStock = Math.max(0, Math.round(stock));
+  if (isDatabaseConfigured()) {
+    const db = getDb();
+    const updated = await db
+      .update(productsTable)
+      .set({ stock: safeStock, updatedAt: new Date() })
+      .where(eq(productsTable.id, id))
+      .returning({ id: productsTable.id });
+    if (updated.length === 0) return { ok: false, error: "Product not found." };
+    return { ok: true, stock: safeStock };
+  }
+
+  const products = await readProductsFile();
+  const index = products.findIndex((p) => p.id === id);
+  if (index < 0) return { ok: false, error: "Product not found." };
+  products[index] = { ...products[index], stock: safeStock };
+  await writeProductsFile(products);
+  return { ok: true, stock: safeStock };
 }

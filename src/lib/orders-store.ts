@@ -1,4 +1,5 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { randomBytes } from "crypto";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { readFile, writeFile } from "fs/promises";
 import { getDb, isDatabaseConfigured } from "@/db";
 import { orders as ordersTable } from "@/db/schema";
@@ -11,6 +12,8 @@ import {
 
 export type StoredOrder = {
   reference: string;
+  /** Unguessable token for public customer order tracking (/orders/[token]). */
+  accessToken?: string;
   /** Paystack payment status ("pending" before verification, "success" once paid) */
   status: string;
   fulfillmentStatus: FulfillmentStatus;
@@ -30,9 +33,14 @@ export type StoredOrder = {
   channel: "paystack" | "whatsapp";
 };
 
+export function generateOrderAccessToken(): string {
+  return randomBytes(24).toString("base64url");
+}
+
 function rowToOrder(row: typeof ordersTable.$inferSelect): StoredOrder {
   return {
     reference: row.reference,
+    accessToken: row.accessToken ?? undefined,
     status: row.status,
     fulfillmentStatus: normalizeFulfillmentStatus(
       row.fulfillmentStatus ?? row.status,
@@ -143,6 +151,70 @@ export async function getOrderByReference(
   return orders.find((o) => o.reference === ref) ?? null;
 }
 
+export async function getOrderByAccessToken(
+  token: string,
+): Promise<StoredOrder | null> {
+  const clean = token.trim();
+  if (!clean || clean.length < 16 || clean.length > 128) return null;
+
+  if (isDatabaseConfigured()) {
+    const db = getDb();
+    const rows = await db
+      .select()
+      .from(ordersTable)
+      .where(eq(ordersTable.accessToken, clean))
+      .limit(1);
+    return rows[0] ? rowToOrder(rows[0]) : null;
+  }
+
+  const orders = await readOrdersFile();
+  return orders.find((o) => o.accessToken === clean) ?? null;
+}
+
+/**
+ * Guarantees a persisted unguessable tracking token for an order (lazily
+ * backfills legacy orders created before `accessToken` existed).
+ */
+export async function ensureOrderAccessToken(
+  order: StoredOrder,
+): Promise<string> {
+  if (order.accessToken && order.accessToken.length >= 16) {
+    return order.accessToken;
+  }
+  const token = generateOrderAccessToken();
+
+  if (isDatabaseConfigured()) {
+    const db = getDb();
+    const updated = await db
+      .update(ordersTable)
+      .set({ accessToken: token })
+      .where(
+        and(
+          eq(ordersTable.reference, order.reference),
+          isNull(ordersTable.accessToken),
+        ),
+      )
+      .returning({ accessToken: ordersTable.accessToken });
+    if (updated[0]?.accessToken) return updated[0].accessToken;
+    const refreshed = await getOrderByReference(order.reference);
+    if (refreshed?.accessToken) return refreshed.accessToken;
+    return token;
+  }
+
+  const orders = await readOrdersFile();
+  const index = orders.findIndex((o) => o.reference === order.reference);
+  if (index >= 0) {
+    if (orders[index].accessToken) return orders[index].accessToken!;
+    orders[index] = { ...orders[index], accessToken: token };
+    await writeFile(
+      ordersFilePath,
+      `${JSON.stringify(orders.slice(0, 500), null, 2)}\n`,
+      "utf8",
+    );
+  }
+  return token;
+}
+
 /**
  * Persists a server-authoritative order record (atomic on conflict).
  * Returns true when newly inserted, false if reference already existed.
@@ -150,6 +222,7 @@ export async function getOrderByReference(
 export async function appendOrder(order: StoredOrder): Promise<boolean> {
   const next = normalizeStored({
     ...order,
+    accessToken: order.accessToken || generateOrderAccessToken(),
     fulfillmentStatus: order.fulfillmentStatus ?? "confirmed",
   });
 
@@ -159,6 +232,7 @@ export async function appendOrder(order: StoredOrder): Promise<boolean> {
       .insert(ordersTable)
       .values({
         reference: next.reference,
+        accessToken: next.accessToken ?? generateOrderAccessToken(),
         status: next.status,
         fulfillmentStatus: next.fulfillmentStatus,
         amount: next.amount,

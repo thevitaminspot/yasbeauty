@@ -16,7 +16,11 @@ import {
   type AvailabilityConfig,
   type TimeSlot,
 } from "@/lib/availability-store";
-import { uploadImage } from "@/lib/images";
+import {
+  createCloudinaryUploadSignature,
+  uploadImage,
+  type CloudinaryUploadSignature,
+} from "@/lib/images";
 import {
   getBookingById,
   isBookingPaid,
@@ -30,6 +34,7 @@ import {
   sendOrderFulfillmentEmails,
 } from "@/lib/mail";
 import {
+  ensureOrderAccessToken,
   getOrderByReference,
   isOrderPaid,
   updateOrderFulfillment,
@@ -38,6 +43,8 @@ import type { Product, ProductCategory } from "@/lib/product-types";
 import {
   deleteProduct as removeProduct,
   readProducts,
+  toggleProductActive as toggleProductVisibility,
+  updateProductStock as persistProductStock,
   upsertProduct,
 } from "@/lib/products-store";
 import type { StudioService } from "@/lib/services";
@@ -65,7 +72,7 @@ import { normalizeTrainingSettings } from "@/lib/training-types";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
-async function requireAdmin(): Promise<ActionResult | null> {
+async function requireAdmin(): Promise<{ ok: false; error: string } | null> {
   if (!(await isStoreAdmin())) return { ok: false, error: "Forbidden" };
   return null;
 }
@@ -90,6 +97,7 @@ export type ProductInput = {
   wasPrice?: number | null;
   volume: string;
   stock: number;
+  isActive?: boolean;
   tagline: string;
   description: string;
   image: string;
@@ -221,6 +229,10 @@ export async function saveProduct(
     wasPrice: wasPrice ?? undefined,
     volume: input.volume?.trim() || "10ml",
     stock,
+    isActive:
+      typeof input.isActive === "boolean"
+        ? input.isActive
+        : (existing?.isActive !== false),
     tagline: input.tagline?.trim() || "",
     description: input.description?.trim() || "",
     image,
@@ -250,6 +262,33 @@ export async function deleteProduct(id: string): Promise<ActionResult> {
   }
   revalidateCatalog();
   return { ok: true };
+}
+
+export async function toggleProductActive(
+  id: string,
+): Promise<(ActionResult & { isActive?: boolean })> {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+  const result = await toggleProductVisibility(id);
+  if (!result.ok) return result;
+  revalidateCatalog();
+  return { ok: true, isActive: result.isActive };
+}
+
+export async function updateProductStock(
+  id: string,
+  stock: number,
+): Promise<(ActionResult & { stock?: number })> {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+  const parsed = Number(stock);
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > MAX_STOCK) {
+    return { ok: false, error: "Enter a valid stock count." };
+  }
+  const result = await persistProductStock(id, Math.round(parsed));
+  if (!result.ok) return result;
+  revalidateCatalog();
+  return { ok: true, stock: result.stock };
 }
 
 export async function saveService(
@@ -413,9 +452,12 @@ export async function setOrderFulfillment(
   const updated = await updateOrderFulfillment(reference, fulfillmentStatus);
   if (!updated) return { ok: false, error: "Order not found." };
 
+  const accessToken = await ensureOrderAccessToken(updated);
+  const orderWithToken = { ...updated, accessToken };
+
   if (previous.fulfillmentStatus !== updated.fulfillmentStatus) {
     try {
-      await sendOrderFulfillmentEmails(updated, fulfillmentStatus);
+      await sendOrderFulfillmentEmails(orderWithToken, fulfillmentStatus);
     } catch (err) {
       console.error("[mail] order fulfillment notify failed:", err);
     }
@@ -426,6 +468,7 @@ export async function setOrderFulfillment(
   revalidatePath(`/admin/orders/${encodeURIComponent(reference)}`);
   revalidatePath("/account/orders");
   revalidatePath(`/account/orders/${encodeURIComponent(reference)}`);
+  revalidatePath(`/orders/${encodeURIComponent(accessToken)}`);
   return { ok: true };
 }
 
@@ -496,14 +539,25 @@ export async function getTrainingSettingsAction() {
   return { ok: true as const, settings: await readTrainingSettings() };
 }
 
-export async function uploadAdminImage(formData: FormData) {
+export async function getAdminImageUploadSignature(): Promise<CloudinaryUploadSignature> {
   const denied = await requireAdmin();
   if (denied) return denied;
-  const file = formData.get("file");
-  if (!(file instanceof File)) {
-    return { error: "Choose an image to upload." };
+  return createCloudinaryUploadSignature("yasbeauty");
+}
+
+export async function uploadAdminImage(formData: FormData) {
+  try {
+    const denied = await requireAdmin();
+    if (denied) return denied;
+    const file = formData.get("file");
+    if (!(file instanceof File)) {
+      return { error: "Choose an image to upload." };
+    }
+    return await uploadImage(file, "yasbeauty");
+  } catch (err) {
+    console.error("[admin] uploadAdminImage failed:", err);
+    return { error: "Couldn't upload that image. Try again." };
   }
-  return uploadImage(file, "yasbeauty");
 }
 
 export async function blockDate(

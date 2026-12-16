@@ -48,7 +48,11 @@ import {
   MAX_MAIL_TOTAL_ATTACHMENT_BYTES,
   parseMailAttachments,
 } from "@/lib/mail-attachments";
-import { stripQuotedReply, stripSubjectPrefix } from "@/lib/mailboxes";
+import {
+  cleanSnippetPreview,
+  splitQuotedReply,
+  stripSubjectPrefix,
+} from "@/lib/mailboxes";
 
 export type AccessibleMailbox = {
   localPart: string;
@@ -290,7 +294,7 @@ function senderLabel(
     (mailboxAddr &&
       item.fromAddress.toLowerCase() === mailboxAddr.toLowerCase())
   ) {
-    return "me";
+    return "You";
   }
   return displayName(item.fromAddress);
 }
@@ -450,6 +454,7 @@ export function MailApp({
   const [thread, setThread] = useState<ThreadItem[]>([]);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [htmlIds, setHtmlIds] = useState<Set<string>>(new Set());
+  const [quotedIds, setQuotedIds] = useState<Set<string>>(new Set());
   const [loadingList, setLoadingList] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -501,6 +506,25 @@ export function MailApp({
     if (!thread.length) return "";
     return stripSubjectPrefix(thread[0]?.subject || detail?.subject || "");
   }, [thread, detail]);
+
+  const conversationOthers = useMemo(() => {
+    const myAddr = activeBox?.address?.toLowerCase();
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const item of thread) {
+      const candidates =
+        item.direction === "OUTBOUND"
+          ? item.toAddresses
+          : [item.fromAddress];
+      for (const addr of candidates) {
+        const lower = addr.toLowerCase();
+        if (!lower || lower === myAddr || seen.has(lower)) continue;
+        seen.add(lower);
+        list.push(addr);
+      }
+    }
+    return list;
+  }, [thread, activeBox?.address]);
 
   const allVisibleKeys = useMemo(() => messages.map(selectionKey), [messages]);
   const allChecked =
@@ -625,6 +649,7 @@ export function MailApp({
         setSelectedThreadKey(cached.detail.threadKey || null);
         setExpandedIds(initialExpandedIds(cached.thread));
         setHtmlIds(new Set());
+        setQuotedIds(new Set());
         return;
       }
 
@@ -646,6 +671,7 @@ export function MailApp({
         setSelectedThreadKey(nextDetail?.threadKey || null);
         setExpandedIds(initialExpandedIds(nextThread));
         setHtmlIds(new Set());
+        setQuotedIds(new Set());
 
         if (markReadOnOpen) {
           let decremented = 0;
@@ -1320,6 +1346,15 @@ export function MailApp({
     });
   }
 
+  function toggleQuoted(id: string) {
+    setQuotedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
   if (mailboxes.length === 0) {
     return (
       <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-paper-2 px-4 text-ink">
@@ -1890,23 +1925,30 @@ export function MailApp({
                           ? message.toAddresses
                           : [message.fromAddress];
                     const participantLabel = (value: string) =>
-                      value === "me" ? "me" : displayName(value);
+                      value === "me" ? "You" : displayName(value);
                     const orderedParticipants = [
-                      ...participants.filter((value) => value === "me"),
                       ...participants.filter((value) => value !== "me"),
+                      ...participants.filter((value) => value === "me"),
                     ];
-                    const who =
-                      message.folder === "SENT" || message.folder === "DRAFTS"
-                        ? `To: ${orderedParticipants
-                            .filter((value) => value !== "me")
-                            .map(participantLabel)
-                            .slice(0, 3)
-                            .join(", ")}`
-                        : orderedParticipants
-                            .map(participantLabel)
-                            .slice(0, 3)
-                            .join(", ");
-                    const preview = message.snippet || "";
+                    const isSentOrDraftView =
+                      folder === "sent" || folder === "drafts";
+                    const who = isSentOrDraftView
+                      ? `To: ${orderedParticipants
+                          .filter((value) => value !== "me")
+                          .map(participantLabel)
+                          .slice(0, 3)
+                          .join(", ")}`
+                      : orderedParticipants
+                          .map(participantLabel)
+                          .slice(0, 3)
+                          .join(", ");
+                    const rawPreview = cleanSnippetPreview(message.snippet);
+                    const preview =
+                      rawPreview &&
+                      message.direction === "OUTBOUND" &&
+                      !isSentOrDraftView
+                        ? `You: ${rawPreview}`
+                        : rawPreview;
                     const active =
                       selectedThreadKey === message.threadKey ||
                       selectedId === message.id;
@@ -2361,14 +2403,28 @@ export function MailApp({
                   </div>
 
                   <div className="mx-auto max-w-3xl px-4 py-6 sm:px-8 sm:py-7">
-                    <div className="mb-5 flex flex-wrap items-center gap-2.5">
-                      <h2 className="font-sans text-xl font-semibold tracking-[-0.025em] text-ink sm:text-2xl">
-                        {conversationSubject || "(no subject)"}
-                      </h2>
-                      {thread.length > 1 ? (
-                        <span className="rounded-full border border-line bg-white px-2.5 py-0.5 text-[11px] font-medium text-neutral-600">
-                          {thread.length} messages
-                        </span>
+                    <div className="mb-5">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <h2 className="font-sans text-xl font-semibold tracking-[-0.025em] text-ink sm:text-2xl">
+                          {conversationSubject || "(no subject)"}
+                        </h2>
+                        {thread.length > 1 ? (
+                          <span className="rounded-full border border-line bg-white px-2.5 py-0.5 text-[11px] font-medium text-neutral-600">
+                            {thread.length} messages
+                          </span>
+                        ) : null}
+                      </div>
+                      {conversationOthers.length > 0 ? (
+                        <p className="mt-1 text-xs text-muted">
+                          Between{" "}
+                          <span className="font-medium text-ink">
+                            You ({activeBox?.address})
+                          </span>{" "}
+                          and{" "}
+                          <span className="font-medium text-ink">
+                            {conversationOthers.join(", ")}
+                          </span>
+                        </p>
                       ) : null}
                     </div>
 
@@ -2376,13 +2432,12 @@ export function MailApp({
                       {thread.map((item, index) => {
                         const expanded = expandedIds.has(item.id);
                         const showHtml = htmlIds.has(item.id);
+                        const showQuoted = quotedIds.has(item.id);
                         const isLast = index === thread.length - 1;
                         const isMine = item.direction === "OUTBOUND";
                         const who = senderLabel(item, activeBox?.address);
-                        const bodyText =
-                          thread.length > 1 && item.textBody
-                            ? stripQuotedReply(item.textBody)
-                            : item.textBody || "";
+                        const { body: bodyText, quoted: quotedText } =
+                          splitQuotedReply(item.textBody || "");
                         const avatarLetter = (
                           isMine ? "Y" : item.fromAddress[0] || "?"
                         ).toUpperCase();
@@ -2393,7 +2448,11 @@ export function MailApp({
                               key={item.id}
                               type="button"
                               onClick={() => toggleExpanded(item.id)}
-                              className="flex w-full items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3.5 text-left transition hover:border-line-strong"
+                              className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-left transition hover:border-line-strong ${
+                                isMine
+                                  ? "border-line-strong border-l-[3px] border-l-ink bg-paper-2/70"
+                                  : "border-line bg-white"
+                              }`}
                             >
                               <div
                                 className={`flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
@@ -2405,15 +2464,26 @@ export function MailApp({
                                 {avatarLetter}
                               </div>
                               <div className="min-w-0 flex-1">
-                                <div className="flex items-baseline justify-between gap-2">
-                                  <p className="truncate text-sm font-medium text-ink">
-                                    {who}
-                                  </p>
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex min-w-0 items-center gap-2">
+                                    <p className="truncate text-sm font-medium text-ink">
+                                      {who}
+                                    </p>
+                                    <span
+                                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                                        isMine
+                                          ? "bg-ink text-paper"
+                                          : "border border-line bg-paper-2 text-neutral-700"
+                                      }`}
+                                    >
+                                      {isMine ? "Sent" : "Received"}
+                                    </span>
+                                  </div>
                                   <span className="shrink-0 text-[11px] tabular-nums text-muted">
                                     {formatWhen(item.createdAt)}
                                   </span>
                                 </div>
-                                <p className="truncate text-xs text-muted">
+                                <p className="mt-0.5 truncate text-xs text-muted">
                                   {bodyText
                                     .replace(/\s+/g, " ")
                                     .slice(0, 100) || "(no preview)"}
@@ -2431,7 +2501,11 @@ export function MailApp({
                         return (
                           <article
                             key={item.id}
-                            className="rounded-2xl border border-line bg-white px-5 py-5 sm:px-6 sm:py-6"
+                            className={`rounded-2xl border px-5 py-5 sm:px-6 sm:py-6 ${
+                              isMine
+                                ? "border-line-strong border-l-[3px] border-l-ink bg-paper-2/70"
+                                : "border-line bg-white"
+                            }`}
                           >
                             <div className="flex items-start gap-3.5">
                               <div
@@ -2450,26 +2524,42 @@ export function MailApp({
                                       <p className="text-sm font-semibold text-ink">
                                         {who}
                                       </p>
-                                      {isMine ? (
-                                        <span className="inline-flex items-center rounded-full border border-line bg-paper-2 px-2 py-0.5 text-[10px] font-medium text-neutral-600">
-                                          Sent
-                                        </span>
-                                      ) : (
-                                        <span className="truncate text-xs text-muted">
-                                          &lt;{item.fromAddress}&gt;
-                                        </span>
-                                      )}
+                                      <span
+                                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                                          isMine
+                                            ? "bg-ink text-paper"
+                                            : "border border-line bg-paper-2 text-neutral-700"
+                                        }`}
+                                      >
+                                        {isMine ? "Sent" : "Received"}
+                                      </span>
+                                      <span className="truncate text-xs text-muted">
+                                        &lt;{item.fromAddress}&gt;
+                                      </span>
                                     </div>
                                     <p className="mt-0.5 text-xs text-muted">
-                                      To{" "}
+                                      <span className="font-medium text-neutral-600">
+                                        To:
+                                      </span>{" "}
                                       {isMine
                                         ? item.toAddresses.join(", ") ||
                                           "(none)"
-                                        : activeBox?.address ||
-                                          item.toAddresses.join(", ")}
+                                        : `You (${
+                                            activeBox?.address ||
+                                            item.toAddresses.join(", ")
+                                          })`}
                                     </p>
                                   </div>
                                   <div className="flex items-center gap-1">
+                                    {item.htmlBody ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleHtml(item.id)}
+                                        className="mr-1 rounded-full border border-line bg-white px-2.5 py-0.5 text-[11px] font-medium text-neutral-600 transition hover:border-line-strong hover:text-ink"
+                                      >
+                                        {showHtml ? "Plain text" : "HTML"}
+                                      </button>
+                                    ) : null}
                                     <span className="pr-1 text-xs tabular-nums text-muted">
                                       {formatFullWhen(item.createdAt)}
                                     </span>
@@ -2503,17 +2593,6 @@ export function MailApp({
                                 </div>
 
                                 <div className="mt-4">
-                                  {item.htmlBody ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleHtml(item.id)}
-                                      className="mb-3 text-xs font-medium text-neutral-600 underline underline-offset-4 hover:text-ink"
-                                    >
-                                      {showHtml
-                                        ? "Show plain text"
-                                        : "Show rich HTML"}
-                                    </button>
-                                  ) : null}
                                   {showHtml && item.htmlBody ? (
                                     <iframe
                                       title={`Email HTML ${item.id}`}
@@ -2522,9 +2601,30 @@ export function MailApp({
                                       className="min-h-[260px] w-full rounded-xl border border-line bg-white"
                                     />
                                   ) : (
-                                    <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-neutral-800">
-                                      {bodyText || "(empty body)"}
-                                    </pre>
+                                    <>
+                                      <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-neutral-800">
+                                        {bodyText || "(empty body)"}
+                                      </pre>
+                                      {quotedText ? (
+                                        <div className="mt-3">
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleQuoted(item.id)}
+                                            className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-2.5 py-0.5 text-[11px] font-medium text-neutral-500 transition hover:border-line-strong hover:text-ink"
+                                            aria-expanded={showQuoted}
+                                          >
+                                            {showQuoted
+                                              ? "Hide quoted reply"
+                                              : "••• Quoted reply"}
+                                          </button>
+                                          {showQuoted ? (
+                                            <pre className="mt-2 whitespace-pre-wrap border-l-2 border-line-strong pl-3 font-sans text-xs leading-relaxed text-muted">
+                                              {quotedText}
+                                            </pre>
+                                          ) : null}
+                                        </div>
+                                      ) : null}
+                                    </>
                                   )}
 
                                   {parsedAttachments.length > 0 ? (

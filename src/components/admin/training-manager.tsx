@@ -113,13 +113,18 @@ export function TrainingManager({ initial }: { initial: TrainingSettings }) {
     setError("");
     setMessage("");
     start(async () => {
-      const result = await saveTrainingSettingsAction(settings);
-      if (!result.ok) {
-        setError(result.error ?? "Could not save.");
-        return;
+      try {
+        const result = await saveTrainingSettingsAction(settings);
+        if (!result.ok) {
+          setError(result.error ?? "Could not save.");
+          return;
+        }
+        setMessage("Training cohorts saved.");
+        router.refresh();
+      } catch (err) {
+        console.error("[admin] saveTrainingSettingsAction failed:", err);
+        setError("Could not save training settings. Try again.");
       }
-      setMessage("Training cohorts saved.");
-      router.refresh();
     });
   }
 

@@ -82,6 +82,7 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
   const [pending, start] = useTransition();
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [imageUploading, setImageUploading] = useState(false);
   const [message, setMessage] = useState("");
   const [formError, setFormError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<StudioService | null>(null);
@@ -100,49 +101,59 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
   function openCreate() {
     setMessage("");
     setFormError("");
+    setImageUploading(false);
     setDraft(emptyDraft());
   }
 
   function openEdit(service: StudioService) {
     setMessage("");
     setFormError("");
+    setImageUploading(false);
     setDraft(fromService(service));
   }
 
   function closeDraft() {
-    if (pending) return;
+    if (pending || imageUploading) return;
     setFormError("");
     setDraft(null);
   }
 
   function save() {
-    if (!draft) return;
+    if (!draft || imageUploading) return;
     if (!draft.image.trim()) {
       setFormError("Upload a service image before saving.");
       return;
     }
+    const snapshot = draft;
     setFormError("");
     start(async () => {
-      const result = await saveService({
-        id: draft.id,
-        name: draft.name,
-        slug: draft.slug,
-        duration: draft.duration,
-        fromPrice: Number(draft.fromPrice),
-        wasPrice: draft.wasPrice.trim() === "" ? null : Number(draft.wasPrice),
-        deposit: draft.deposit.trim() === "" ? null : Number(draft.deposit),
-        summary: draft.summary,
-        description: draft.description,
-        image: draft.image,
-        featured: draft.featured,
-      });
-      if (!result.ok) {
-        setFormError(result.error);
-        return;
+      try {
+        const result = await saveService({
+          id: snapshot.id,
+          name: snapshot.name,
+          slug: snapshot.slug,
+          duration: snapshot.duration,
+          fromPrice: Number(snapshot.fromPrice),
+          wasPrice:
+            snapshot.wasPrice.trim() === "" ? null : Number(snapshot.wasPrice),
+          deposit:
+            snapshot.deposit.trim() === "" ? null : Number(snapshot.deposit),
+          summary: snapshot.summary,
+          description: snapshot.description,
+          image: snapshot.image,
+          featured: snapshot.featured,
+        });
+        if (!result.ok) {
+          setFormError(result.error);
+          return;
+        }
+        setMessage(snapshot.id ? "Service updated." : "Service added.");
+        setDraft(null);
+        router.refresh();
+      } catch (err) {
+        console.error("[admin] saveService failed:", err);
+        setFormError("Could not save service. Check your connection and try again.");
       }
-      setMessage(draft.id ? "Service updated." : "Service added.");
-      setDraft(null);
-      router.refresh();
     });
   }
 
@@ -150,15 +161,20 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
     setMessage("");
     setDeleteError("");
     start(async () => {
-      const result = await deleteService(service.id);
-      if (!result.ok) {
-        setDeleteError(result.error);
-        return;
+      try {
+        const result = await deleteService(service.id);
+        if (!result.ok) {
+          setDeleteError(result.error);
+          return;
+        }
+        if (draft?.id === service.id) setDraft(null);
+        setDeleteTarget(null);
+        setMessage(`${service.name} deleted.`);
+        router.refresh();
+      } catch (err) {
+        console.error("[admin] deleteService failed:", err);
+        setDeleteError("Could not delete service. Check your connection and try again.");
       }
-      if (draft?.id === service.id) setDraft(null);
-      setDeleteTarget(null);
-      setMessage(`${service.name} deleted.`);
-      router.refresh();
     });
   }
 
@@ -197,18 +213,22 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
             <button
               type="button"
               className={adminGhostBtn}
-              disabled={pending}
+              disabled={pending || imageUploading}
               onClick={closeDraft}
             >
               Cancel
             </button>
             <button
               type="button"
-              disabled={pending || !draft}
+              disabled={pending || imageUploading || !draft}
               onClick={save}
               className={adminPrimaryBtn}
             >
-              {pending ? "Saving…" : "Save service"}
+              {imageUploading
+                ? "Uploading image…"
+                : pending
+                  ? "Saving…"
+                  : "Save service"}
             </button>
           </div>
         }
@@ -217,14 +237,20 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
           <div className="grid gap-4 md:grid-cols-2">
             <ImageUploadField
               value={draft.image}
-              onChange={(image) => setDraft({ ...draft, image })}
+              onChange={(image) =>
+                setDraft((prev) => (prev ? { ...prev, image } : prev))
+              }
+              onUploadingChange={setImageUploading}
             />
             <label className={adminLabel}>
               Name
               <input
                 className={adminField}
                 value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                onChange={(e) => {
+                  const name = e.target.value;
+                  setDraft((prev) => (prev ? { ...prev, name } : prev));
+                }}
               />
             </label>
             <label className={adminLabel}>
@@ -236,7 +262,10 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
                 spellCheck={false}
                 autoCapitalize="off"
                 autoCorrect="off"
-                onChange={(e) => setDraft({ ...draft, slug: e.target.value })}
+                onChange={(e) => {
+                  const slug = e.target.value;
+                  setDraft((prev) => (prev ? { ...prev, slug } : prev));
+                }}
               />
             </label>
             <label className={adminLabel}>
@@ -244,9 +273,10 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
               <input
                 className={adminField}
                 value={draft.duration}
-                onChange={(e) =>
-                  setDraft({ ...draft, duration: e.target.value })
-                }
+                onChange={(e) => {
+                  const duration = e.target.value;
+                  setDraft((prev) => (prev ? { ...prev, duration } : prev));
+                }}
               />
             </label>
             <label className={adminLabel}>
@@ -257,9 +287,10 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
                 autoComplete="off"
                 className={`${adminField} tabular-nums`}
                 value={draft.fromPrice}
-                onChange={(e) =>
-                  setDraft({ ...draft, fromPrice: digitsOnly(e.target.value) })
-                }
+                onChange={(e) => {
+                  const fromPrice = digitsOnly(e.target.value);
+                  setDraft((prev) => (prev ? { ...prev, fromPrice } : prev));
+                }}
               />
             </label>
             <label className={adminLabel}>
@@ -271,9 +302,10 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
                 className={`${adminField} tabular-nums`}
                 value={draft.wasPrice}
                 placeholder="e.g. 120000"
-                onChange={(e) =>
-                  setDraft({ ...draft, wasPrice: digitsOnly(e.target.value) })
-                }
+                onChange={(e) => {
+                  const wasPrice = digitsOnly(e.target.value);
+                  setDraft((prev) => (prev ? { ...prev, wasPrice } : prev));
+                }}
               />
               <span className="mt-1.5 block text-[11px] font-normal normal-case tracking-normal text-muted">
                 Old price shown struck through. Must be higher than From price.
@@ -288,9 +320,10 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
                 className={`${adminField} tabular-nums`}
                 value={draft.deposit}
                 placeholder="Booking deposit"
-                onChange={(e) =>
-                  setDraft({ ...draft, deposit: digitsOnly(e.target.value) })
-                }
+                onChange={(e) => {
+                  const deposit = digitsOnly(e.target.value);
+                  setDraft((prev) => (prev ? { ...prev, deposit } : prev));
+                }}
               />
               <span className="mt-1.5 block text-[11px] font-normal normal-case tracking-normal text-muted">
                 Charged to hold the booking. Leave blank for defaults.
@@ -301,7 +334,10 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
               <input
                 className={adminField}
                 value={draft.summary}
-                onChange={(e) => setDraft({ ...draft, summary: e.target.value })}
+                onChange={(e) => {
+                  const summary = e.target.value;
+                  setDraft((prev) => (prev ? { ...prev, summary } : prev));
+                }}
               />
             </label>
             <label className={`${adminLabel} md:col-span-2`}>
@@ -310,9 +346,10 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
                 rows={3}
                 className={adminField}
                 value={draft.description}
-                onChange={(e) =>
-                  setDraft({ ...draft, description: e.target.value })
-                }
+                onChange={(e) => {
+                  const description = e.target.value;
+                  setDraft((prev) => (prev ? { ...prev, description } : prev));
+                }}
               />
             </label>
             <label className="flex items-center gap-2.5 rounded-xl border border-line bg-paper-2/60 px-3.5 py-2.5 text-sm font-medium text-ink transition hover:border-line-strong md:col-span-2">
@@ -320,9 +357,10 @@ export function ServicesManager({ services }: { services: StudioService[] }) {
                 type="checkbox"
                 className="h-4 w-4 rounded border-line-strong accent-ink"
                 checked={draft.featured}
-                onChange={(e) =>
-                  setDraft({ ...draft, featured: e.target.checked })
-                }
+                onChange={(e) => {
+                  const featured = e.target.checked;
+                  setDraft((prev) => (prev ? { ...prev, featured } : prev));
+                }}
               />
               Featured on homepage
             </label>

@@ -42,7 +42,7 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: blob: https://res.cloudinary.com https://img.clerk.com https://images.clerk.dev",
   "font-src 'self' data: https://fonts.gstatic.com",
-  `connect-src 'self'${isDev ? " ws: wss:" : ""} https://api.paystack.co https://checkout.paystack.com https://standard.paystack.co https://*.clerk.accounts.dev https://*.clerk.com ${clerkCustomOrigins} https://clerk-telemetry.com https://vitals.vercel-insights.com https://va.vercel-scripts.com`,
+  `connect-src 'self'${isDev ? " ws: wss:" : ""} https://api.cloudinary.com https://api.paystack.co https://checkout.paystack.com https://standard.paystack.co https://*.clerk.accounts.dev https://*.clerk.com ${clerkCustomOrigins} https://clerk-telemetry.com https://vitals.vercel-insights.com https://va.vercel-scripts.com`,
   `frame-src 'self' https://checkout.paystack.com https://standard.paystack.co https://js.paystack.co https://*.clerk.accounts.dev https://*.clerk.com ${clerkCustomOrigins} https://challenges.cloudflare.com`,
   "worker-src 'self' blob:",
   "object-src 'none'",

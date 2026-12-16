@@ -4,6 +4,7 @@ import {
   desc,
   eq,
   ilike,
+  inArray,
   isNull,
   lt,
   ne,
@@ -20,7 +21,7 @@ import {
 } from "@/db/schema";
 import { hasMailboxAccess, requireMailSession } from "@/lib/mail-access";
 import { loadFolderCounts } from "@/lib/mail-counts";
-import { stripSubjectPrefix } from "@/lib/mailboxes";
+import { cleanSnippetPreview, stripSubjectPrefix } from "@/lib/mailboxes";
 
 const FOLDERS = new Set([
   "inbox",
@@ -146,23 +147,29 @@ function groupIntoThreads(messages: ListMessage[]) {
       }
       if (item.direction === "OUTBOUND") {
         participantSet.add("me");
-        for (const to of item.toAddresses) participantSet.add(to);
+        for (const to of item.toAddresses) {
+          participantSet.add(to.toLowerCase());
+        }
       } else {
-        participantSet.add(item.fromAddress);
+        participantSet.add(item.fromAddress.toLowerCase());
       }
     }
+
+    const threadFolder = group.some((item) => item.folder === "INBOX")
+      ? "INBOX"
+      : latest.folder;
 
     return {
       id: latest.id,
       threadKey: oldest.threadKey,
       mailbox: latest.mailbox,
       direction: latest.direction,
-      folder: latest.folder,
+      folder: threadFolder,
       starred: group.some((item) => item.starred),
       fromAddress: latest.fromAddress,
       toAddresses: latest.toAddresses,
       subject: stripSubjectPrefix(oldest.subject),
-      snippet: latest.snippet || "",
+      snippet: cleanSnippetPreview(latest.snippet),
       hasAttachments: group.some((item) => item.hasAttachments),
       participants: [...participantSet],
       messageCount: group.length,
@@ -306,8 +313,50 @@ export async function GET(request: Request) {
     const hasMore = messages.length > take;
     const sliced = (hasMore ? messages.slice(0, take) : messages) as ListMessage[];
 
+    let listSource = sliced;
+    if (folderParam === "inbox" && sliced.length > 0) {
+      const threadKeys = [
+        ...new Set(sliced.map((item) => item.threadKey).filter(Boolean)),
+      ];
+      if (threadKeys.length > 0) {
+        const sentReplies = (await db
+          .select({
+            id: mailMessages.id,
+            mailbox: mailMessages.mailbox,
+            direction: mailMessages.direction,
+            folder: mailMessages.folder,
+            starred: mailMessages.starred,
+            fromAddress: mailMessages.fromAddress,
+            toAddresses: mailMessages.toAddresses,
+            subject: mailMessages.subject,
+            snippet: mailMessages.snippet,
+            hasAttachments: mailMessages.hasAttachments,
+            readAt: mailMessages.readAt,
+            createdAt: mailMessages.createdAt,
+            updatedAt: mailMessages.updatedAt,
+            threadKey: mailMessages.threadKey,
+          })
+          .from(mailMessages)
+          .where(
+            and(
+              eq(mailMessages.mailbox, mailboxParam),
+              eq(mailMessages.folder, "SENT"),
+              inArray(mailMessages.threadKey, threadKeys),
+            ),
+          )
+          .limit(200)) as ListMessage[];
+        if (sentReplies.length > 0) {
+          const seenIds = new Set(sliced.map((item) => item.id));
+          listSource = [
+            ...sliced,
+            ...sentReplies.filter((item) => !seenIds.has(item.id)),
+          ];
+        }
+      }
+    }
+
     // Return ONE list (threads for normal folders, flat rows for drafts) — never duplicate payload.
-    const items = folderParam === "drafts" ? sliced : groupIntoThreads(sliced);
+    const items = folderParam === "drafts" ? sliced : groupIntoThreads(listSource);
 
     return NextResponse.json({
       mailboxes: auth.mailboxes,

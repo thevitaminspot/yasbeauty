@@ -15,6 +15,8 @@ export type Product = {
   volume: string;
   /** Units left in stock for admin inventory. */
   stock: number;
+  /** Whether the product is visible on the public storefront (defaults to true). */
+  isActive?: boolean;
   tagline: string;
   description: string;
   image: string;

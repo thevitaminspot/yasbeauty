@@ -85,7 +85,7 @@ export const defaultStudioServices: StudioService[] = [
     summary: "Hands-on nano brow and pigment training for working PMU artists.",
     description:
       "Trainer-led intensives with Yas pigments, live models where applicable, and stockist pricing for graduates.",
-    image: "/services/art-training.jpg",
+    image: "/services/art-training-v2.jpg",
   },
 ];
 

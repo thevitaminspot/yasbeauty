@@ -1,6 +1,9 @@
 import "server-only";
 import { sendOrderEmails } from "@/lib/mail";
-import { confirmPendingOrder } from "@/lib/orders-store";
+import {
+  confirmPendingOrder,
+  ensureOrderAccessToken,
+} from "@/lib/orders-store";
 import { decrementStock } from "@/lib/products-store";
 
 /**
@@ -14,7 +17,12 @@ export async function fulfillPaidPaystackOrder(input: {
   amount: number;
   currency: string;
   email: string;
-}): Promise<{ ok: boolean; created: boolean; reason?: string }> {
+}): Promise<{
+  ok: boolean;
+  created: boolean;
+  accessToken?: string;
+  reason?: string;
+}> {
   if (input.status !== "success") {
     return { ok: false, created: false, reason: "Charge not successful." };
   }
@@ -38,6 +46,9 @@ export async function fulfillPaidPaystackOrder(input: {
     };
   }
 
+  const accessToken = await ensureOrderAccessToken(confirmed.order);
+  const orderWithToken = { ...confirmed.order, accessToken };
+
   if (confirmed.transitioned) {
     if (confirmed.order.items.length > 0) {
       await decrementStock(
@@ -49,11 +60,11 @@ export async function fulfillPaidPaystackOrder(input: {
     }
 
     try {
-      await sendOrderEmails(confirmed.order);
+      await sendOrderEmails(orderWithToken);
     } catch (err) {
       console.error("[mail] order notify failed:", err);
     }
   }
 
-  return { ok: true, created: confirmed.transitioned };
+  return { ok: true, created: confirmed.transitioned, accessToken };
 }

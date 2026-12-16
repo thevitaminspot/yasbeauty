@@ -307,6 +307,9 @@ export async function sendOrderEmails(order: StoredOrder) {
   const total = formatNaira(order.amount / 100);
   const { items, delivery } = orderLines(order);
   const name = order.customer.name || "there";
+  const trackUrl = order.accessToken
+    ? `${siteUrl}/orders/${encodeURIComponent(order.accessToken)}`
+    : `${siteUrl}/account/orders/${encodeURIComponent(order.reference)}`;
 
   const customerBody = `
     <p>Hi ${escapeHtml(name)},</p>
@@ -317,7 +320,7 @@ export async function sendOrderEmails(order: StoredOrder) {
     <p>Ship to:<br/>
     ${escapeHtml(order.customer.address)}<br/>
     ${escapeHtml(order.customer.city)}</p>
-    <p><a href="${escapeHtml(`${siteUrl}/account/orders/${encodeURIComponent(order.reference)}`)}" style="color:#111">View order</a></p>
+    <p><a href="${escapeHtml(trackUrl)}" style="color:#111">Track your order</a></p>
   `;
 
   const adminBody = `
@@ -336,7 +339,7 @@ export async function sendOrderEmails(order: StoredOrder) {
       to: order.email,
       subject: `Order confirmed · ${order.reference}`,
       html: layout("Order confirmed", customerBody),
-      text: `Hi ${name},\n\nThanks for your order (${order.reference}). Total ${total}.\n\n${items}\n${delivery ?? ""}\n\nView: ${siteUrl}/account/orders/${order.reference}`,
+      text: `Hi ${name},\n\nThanks for your order (${order.reference}). Total ${total}.\n\n${items}\n${delivery ?? ""}\n\nTrack your order: ${trackUrl}`,
       idempotencyKey: `order-customer/${order.reference}`,
     }),
     sendMail({
@@ -372,6 +375,9 @@ export async function sendOrderFulfillmentEmails(
   const { items, delivery } = orderLines(order);
   const name = order.customer.name || "there";
   const label = fulfillmentLabel(status);
+  const trackUrl = order.accessToken
+    ? `${siteUrl}/orders/${encodeURIComponent(order.accessToken)}`
+    : `${siteUrl}/account/orders/${encodeURIComponent(order.reference)}`;
 
   const customerBody = `
     <p>Hi ${escapeHtml(name)},</p>
@@ -380,7 +386,7 @@ export async function sendOrderFulfillmentEmails(
     <strong>Reference:</strong> ${escapeHtml(order.reference)}<br/>
     <strong>Total:</strong> ${escapeHtml(total)}</p>
     <p style="white-space:pre-line">${escapeHtml(items)}${delivery ? `\n${escapeHtml(delivery)}` : ""}</p>
-    <p><a href="${escapeHtml(`${siteUrl}/account/orders/${encodeURIComponent(order.reference)}`)}" style="color:#111">Track order</a></p>
+    <p><a href="${escapeHtml(trackUrl)}" style="color:#111">Track your order</a></p>
   `;
 
   const adminBody = `
@@ -397,7 +403,7 @@ export async function sendOrderFulfillmentEmails(
       to: order.email,
       subject: `${copy.title} · ${order.reference}`,
       html: layout(copy.title, customerBody),
-      text: `Hi ${name},\n\n${copy.customerLead}\nStatus: ${label}\nReference: ${order.reference}\n\n${items}`,
+      text: `Hi ${name},\n\n${copy.customerLead}\nStatus: ${label}\nReference: ${order.reference}\n\n${items}\n\nTrack your order: ${trackUrl}`,
       idempotencyKey: `order-${status}/${order.reference}`,
     }),
     sendMail({
